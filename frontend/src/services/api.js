@@ -484,6 +484,8 @@ export const getCorrections = async (params) => page(await get('/corrections/', 
 /** Todas las solicitudes de una persona: son suyas y las mira de una vez. */
 export const getAllCorrections = (params) => periodoEntero('/corrections/', params)
 export const requestCorrection = (payload) => post('/corrections/', payload)
+/** Cuánto marcaría cada día afectado si se aprueba. No escribe nada. */
+export const getCorrectionWorkedTime = (id) => get(`/corrections/${id}/worked-time/`)
 export const approveCorrection = (id, note = '') => post(`/corrections/${id}/approve/`, { note })
 export const rejectCorrection = (id, note = '') => post(`/corrections/${id}/reject/`, { note })
 // Su propia propuesta, la que espera a la persona: eso no se rechaza, se retira.

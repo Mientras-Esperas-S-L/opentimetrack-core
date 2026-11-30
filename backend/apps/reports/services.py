@@ -206,8 +206,13 @@ def zone_of(punch, fallback):
         return fallback
 
 
-def build_report(*, employee, company, date_from: date, date_to: date) -> ReportData:
-    """Collect the working days of one person over a period."""
+def build_report(*, employee, company, date_from: date, date_to: date, adjust=None) -> ReportData:
+    """Collect the working days of one person over a period.
+
+    `adjust` recibe los fichajes leídos y devuelve otros: es como se cuenta un
+    día **como quedaría** tras una corrección sin tocar el registro. Ver
+    `apps.punches.preview`.
+    """
     from django.utils import timezone
 
     from apps.tenants.rules import ComputationRuleChange, WorkingTimeRules
@@ -244,6 +249,8 @@ def build_report(*, employee, company, date_from: date, date_to: date) -> Report
             + margen,
         ).order_by("timestamp")
     )
+    if adjust is not None:
+        punches = sorted(adjust(punches), key=lambda punch: punch.timestamp)
 
     absences = list(
         Absence.objects.filter(

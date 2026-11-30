@@ -1272,5 +1272,7 @@
   "Falta la salida de la jornada que empezó el {{dia}} a las {{hora}}.": "Falta la sortida de la jornada que va començar el {{dia}} a les {{hora}}.",
   "Recordatorios de fichar": "Recordatoris de fitxar",
   "Cuando empieza tu turno y no has fichado, o se queda la jornada abierta.": "Quan comença el teu torn i no has fitxat, o es queda la jornada oberta.",
-  "Ahora no": "Ara no"
+  "Ahora no": "Ara no",
+  "Tiempo de trabajo del {{dia}}:": "Temps de treball del {{dia}}:",
+  "Quedaría con incidencias: {{cuales}}": "Quedaria amb incidències: {{cuales}}"
 }
