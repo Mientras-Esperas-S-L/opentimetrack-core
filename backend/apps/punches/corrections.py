@@ -743,6 +743,17 @@ def _create(correction: PunchCorrection) -> Punch:
     On an ADD there is nothing to inherit --- nobody ever stated those facts ---
     so the field defaults stand, which is the honest answer.
     """
+    punch = build_corrected_punch(correction)
+    punch.save()
+    return punch
+
+
+def build_corrected_punch(correction: PunchCorrection) -> Punch:
+    """El fichaje que dejaría la corrección, todavía sin guardar.
+
+    Aparte de `_create` para que la vista previa del tiempo trabajado cuente con
+    el mismo fichaje que se grabaría al aprobar, y no con una copia aproximada.
+    """
     previous = correction.target if correction.kind == CorrectionKind.MODIFY else None
 
     punch = Punch(
@@ -769,7 +780,6 @@ def _create(correction: PunchCorrection) -> Punch:
         punch.overtime_settlement = previous.overtime_settlement
         punch.force_majeure = previous.force_majeure
         punch.flexibility_measure = previous.flexibility_measure
-    punch.save()
     return punch
 
 

@@ -57,6 +57,7 @@ import {
 } from '../../components/format.js'
 import AdaptationQueue from '../../components/AdaptationQueue.jsx'
 import ChangeOnTheRecord from '../../components/ChangeOnTheRecord.jsx'
+import WorkedIfApproved from '../../components/WorkedIfApproved.jsx'
 import RejectDialog from '../../components/RejectDialog.jsx'
 import { FilterBar, PickFilter, SearchField } from '../../components/filters.jsx'
 import { matches, peopleIn } from '../../components/filtering.js'
@@ -992,6 +993,7 @@ export default function Decisions() {
                   <ChangeOnTheRecord correction={correction} zone={correction.time_zone ?? zone} />
                   <SourceChip source="ADMIN" />
                 </Stack>
+                <WorkedIfApproved correctionId={correction.id} />
                 <Typography
                   variant="caption"
                   color="text.secondary"

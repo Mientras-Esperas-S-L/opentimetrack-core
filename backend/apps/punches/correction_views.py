@@ -27,6 +27,7 @@ from apps.punches.corrections import (
     withdraw_correction,
 )
 from apps.punches.models import Punch, PunchType
+from apps.punches.preview import worked_time_if_applied
 from apps.punches.serializers import PunchSerializer
 
 
@@ -117,6 +118,14 @@ class DissentSerializer(serializers.Serializer):
     # Mandatory: a disagreement with no content is not something a reader can
     # weigh against the change it sits beside.
     account = serializers.CharField(min_length=5, max_length=1000)
+
+
+class WorkedDaySerializer(serializers.Serializer):
+    day = serializers.DateField()
+    before_seconds = serializers.IntegerField()
+    after_seconds = serializers.IntegerField()
+    before_incidents = serializers.ListField(child=serializers.CharField())
+    after_incidents = serializers.ListField(child=serializers.CharField())
 
 
 class ResolutionSerializer(serializers.Serializer):
@@ -326,6 +335,19 @@ class CorrectionViewSet(
         request=ResolutionSerializer,
         responses={200: CorrectionSerializer},
     )
+    @extend_schema(
+        summary="Working time if it is applied",
+        description=(
+            "The working time of the days the correction touches, as the record stands "
+            "and as it would stand after applying it. Computed like the art. 34.9 "
+            "report. Writes nothing. Empty once the correction is resolved."
+        ),
+        responses={200: WorkedDaySerializer(many=True)},
+    )
+    @action(detail=True, methods=["get"], url_path="worked-time")
+    def worked_time(self, request, pk=None):
+        return Response(worked_time_if_applied(self.get_object()))
+
     @action(detail=True, methods=["post"], permission_classes=[IsManagerOrAdmin])
     def approve(self, request, pk=None):
         correction = self.get_object()
