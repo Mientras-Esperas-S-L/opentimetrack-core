@@ -14,17 +14,76 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.utils import timezone
+
+from apps.common.clock import local_date_of
 from apps.punches.corrections import (
     CorrectionKind,
     CorrectionStatus,
     PunchCorrection,
     build_corrected_punch,
 )
-from apps.punches.models import CURRENT_HASH_VERSION
+from apps.punches.models import (
+    CURRENT_HASH_VERSION,
+    Punch,
+    PunchInterval,
+    PunchSource,
+    PunchType,
+)
+from apps.punches.services import max_open_hours
 
 #: Solo tiene sentido mientras la corrección está por aplicar. Una vez aplicada
 #: o rechazada, el registro ya dice lo que hay.
 PENDIENTES = {CorrectionStatus.PENDING, CorrectionStatus.AWAITING_EMPLOYEE}
+
+
+def _sellado(punch: Punch) -> Punch:
+    """Sellado igual que al guardarlo: sin sello, el informe marcaría el día
+    como alterado fuera de la aplicación."""
+    punch.hash_version = CURRENT_HASH_VERSION
+    punch.hash_integrity = punch.compute_hash()
+    return punch
+
+
+def _hasta_ahora(punches, employee, company, ahora):
+    """Cierra en este momento la jornada que sigue abierta, si sigue en curso.
+
+    El informe cuenta como cero, y con «entrada sin salida», el día que no tiene
+    salida. Para un día ya pasado es lo correcto. Para el de hoy, con la persona
+    todavía trabajando, la tarjeta decía «00:00 → 00:00» y una incidencia que no
+    lo es, y escondía lo que la corrección cambia de verdad.
+
+    Devuelve los fichajes con el cierre añadido y el día de la jornada en curso,
+    o `None` si no hay ninguna: una entrada más vieja que el tope es un olvido,
+    no una jornada que sigue, y se queda como incidencia.
+    """
+    trabajo = pausa = None
+    for punch in sorted(punches, key=lambda p: p.timestamp):
+        if punch.interval == PunchInterval.WORK:
+            trabajo = punch if punch.punch_type == PunchType.IN else None
+        elif punch.interval == PunchInterval.BREAK:
+            pausa = punch if punch.punch_type == PunchType.IN else None
+
+    tope = timedelta(hours=max_open_hours(employee, company))
+    if trabajo is None or ahora - trabajo.timestamp > tope:
+        return punches, None
+
+    def cierre(interval):
+        return _sellado(
+            Punch(
+                tenant=company,
+                employee=employee,
+                punch_type=PunchType.OUT,
+                timestamp=ahora,
+                interval=interval,
+                source=PunchSource.ADMIN,
+            )
+        )
+
+    cierres = [cierre(PunchInterval.WORK)]
+    if pausa is not None and pausa.timestamp >= trabajo.timestamp:
+        cierres.append(cierre(PunchInterval.BREAK))
+    return [*punches, *cierres], local_date_of(trabajo.timestamp, employee)
 
 
 def worked_time_if_applied(correction: PunchCorrection) -> list[dict]:
@@ -47,11 +106,7 @@ def worked_time_if_applied(correction: PunchCorrection) -> list[dict]:
 
     nuevo = None
     if correction.kind in {CorrectionKind.ADD, CorrectionKind.MODIFY}:
-        nuevo = build_corrected_punch(correction)
-        # Sellado igual que al guardarlo: sin sello, el informe marcaría el día
-        # como alterado fuera de la aplicación.
-        nuevo.hash_version = CURRENT_HASH_VERSION
-        nuevo.hash_integrity = nuevo.compute_hash()
+        nuevo = _sellado(build_corrected_punch(correction))
 
     momentos = [m for m in (target and target.timestamp, correction.proposed_timestamp) if m]
     if not momentos:
@@ -70,8 +125,20 @@ def worked_time_if_applied(correction: PunchCorrection) -> list[dict]:
         "date_from": desde,
         "date_to": hasta,
     }
-    antes = build_report(**comun).rows
-    despues = build_report(**comun, adjust=aplicar).rows
+    ahora = timezone.now()
+    en_curso: dict[str, object] = {}
+
+    def contar(clave, ajuste=None):
+        def adjust(punches):
+            if ajuste is not None:
+                punches = ajuste(punches)
+            punches, en_curso[clave] = _hasta_ahora(punches, employee, correction.tenant, ahora)
+            return punches
+
+        return build_report(**comun, adjust=adjust).rows
+
+    antes = contar("antes")
+    despues = contar("despues", aplicar)
 
     cambian = [
         (a, d)
@@ -89,6 +156,8 @@ def worked_time_if_applied(correction: PunchCorrection) -> list[dict]:
             "after_seconds": d.seconds,
             "before_incidents": [str(i) for i in a.incidents],
             "after_incidents": [str(i) for i in d.incidents],
+            # Contado hasta ahora: la persona sigue trabajando ese día.
+            "in_progress": a.day in en_curso.values(),
         }
         for a, d in cambian
     ]

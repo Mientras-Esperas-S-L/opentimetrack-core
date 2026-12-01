@@ -142,3 +142,57 @@ def test_la_api_lo_da_y_deja_de_darlo_al_resolverse(company, employee, manager):
 
     approve_correction(correction, resolved_by=manager)
     assert client.get(url).json() == []
+
+
+@pytest.mark.django_db
+def test_el_dia_en_curso_se_cuenta_hasta_ahora(company, employee):
+    """Con la persona todavía trabajando, el día no es «00:00 → 00:00».
+
+    Así salía: el informe cuenta como cero un día sin salida, y la tarjeta
+    escondía los 43 minutos que la corrección añade.
+    """
+    with freeze_time("2026-12-01 08:10:00"):
+        entrada = register_punch(employee=employee, company=company)
+
+    with freeze_time("2026-12-01 13:30:00"):
+        correction = request_correction(
+            employee=employee,
+            company=company,
+            requested_by=employee,
+            kind=CorrectionKind.MODIFY,
+            reason="olvide fichar",
+            target=entrada,
+            proposed_type=PunchType.IN,
+            proposed_timestamp=entrada.timestamp - timedelta(minutes=43),
+        )
+        [dia] = worked_time_if_applied(correction)
+
+    assert dia["in_progress"] is True
+    assert dia["before_seconds"] == (5 * 60 + 20) * 60
+    assert dia["after_seconds"] == (6 * 60 + 3) * 60
+    assert dia["before_incidents"] == dia["after_incidents"] == []
+    # Contar hasta ahora no es fichar: el registro sigue con una sola entrada.
+    assert Punch.objects.filter(employee=employee, is_active=True).count() == 1
+
+
+@pytest.mark.django_db
+def test_una_entrada_olvidada_hace_dias_sigue_siendo_incidencia(company, employee):
+    with freeze_time("2026-11-19 07:00:00"):
+        entrada = register_punch(employee=employee, company=company)
+
+    with freeze_time("2026-11-20 09:00:00"):
+        correction = request_correction(
+            employee=employee,
+            company=company,
+            requested_by=employee,
+            kind=CorrectionKind.MODIFY,
+            reason="olvide fichar",
+            target=entrada,
+            proposed_type=PunchType.IN,
+            proposed_timestamp=entrada.timestamp - timedelta(minutes=30),
+        )
+        [dia] = worked_time_if_applied(correction)
+
+    assert dia["in_progress"] is False
+    assert dia["after_seconds"] == 0
+    assert dia["after_incidents"]

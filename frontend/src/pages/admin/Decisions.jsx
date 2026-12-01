@@ -43,7 +43,6 @@ import {
   Loading,
   PageHeader,
   Pager,
-  SourceChip,
   StatusChip,
 } from '../../components/common.jsx'
 import {
@@ -56,8 +55,7 @@ import {
   timeOf,
 } from '../../components/format.js'
 import AdaptationQueue from '../../components/AdaptationQueue.jsx'
-import ChangeOnTheRecord from '../../components/ChangeOnTheRecord.jsx'
-import WorkedIfApproved from '../../components/WorkedIfApproved.jsx'
+import CorrectionInWords from '../../components/CorrectionInWords.jsx'
 import RejectDialog from '../../components/RejectDialog.jsx'
 import { FilterBar, PickFilter, SearchField } from '../../components/filters.jsx'
 import { matches, peopleIn } from '../../components/filtering.js'
@@ -986,14 +984,7 @@ export default function Decisions() {
                 onApprove={() => decide.mutate({ action: approveCorrection, id: correction.id })}
                 onReject={() => openReject(rejectCorrection, correction.id, true)}
               >
-                <Stack
-                  direction="row"
-                  sx={{ gap: 1, mt: 1, alignItems: 'center', flexWrap: 'wrap' }}
-                >
-                  <ChangeOnTheRecord correction={correction} zone={correction.time_zone ?? zone} />
-                  <SourceChip source="ADMIN" />
-                </Stack>
-                <WorkedIfApproved correctionId={correction.id} />
+                <CorrectionInWords correction={correction} zone={correction.time_zone ?? zone} />
                 <Typography
                   variant="caption"
                   color="text.secondary"
