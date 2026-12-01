@@ -1273,6 +1273,18 @@
   "Recordatorios de fichar": "Recordatorios de fichar",
   "Cuando empieza tu turno y no has fichado, o se queda la jornada abierta.": "Cando comeza a túa quenda e non fichaches, ou queda a xornada aberta.",
   "Ahora no": "Agora non",
-  "Tiempo de trabajo del {{dia}}:": "Tempo de traballo do {{dia}}:",
-  "Quedaría con incidencias: {{cuales}}": "Quedaría con incidencias: {{cuales}}"
+  "Quedaría con incidencias: {{cuales}}": "Quedaría con incidencias: {{cuales}}",
+  "Pide anular la entrada del {{dia}} a las {{vieja}}.": "Pide anular a entrada do {{dia}} ás {{vieja}}.",
+  "Pide anular la salida del {{dia}} a las {{vieja}}.": "Pide anular a saída do {{dia}} ás {{vieja}}.",
+  "Pide añadir una entrada el {{dia}} a las {{nueva}}.": "Pide engadir unha entrada o {{dia}} ás {{nueva}}.",
+  "Pide añadir una salida el {{dia}} a las {{nueva}}.": "Pide engadir unha saída o {{dia}} ás {{nueva}}.",
+  "{{hora}} del {{dia}}": "{{hora}} do {{dia}}",
+  "Pide cambiar la entrada del {{dia}} a las {{vieja}} por una salida a las {{nueva}}.": "Pide cambiar a entrada do {{dia}} ás {{vieja}} por unha saída ás {{nueva}}.",
+  "Pide cambiar la salida del {{dia}} a las {{vieja}} por una entrada a las {{nueva}}.": "Pide cambiar a saída do {{dia}} ás {{vieja}} por unha entrada ás {{nueva}}.",
+  "Pide poner la entrada del {{dia}} a las {{nueva}} en vez de a las {{vieja}}.": "Pide poñer a entrada do {{dia}} ás {{nueva}} en vez de ás {{vieja}}.",
+  "Pide poner la salida del {{dia}} a las {{nueva}} en vez de a las {{vieja}}.": "Pide poñer a saída do {{dia}} ás {{nueva}} en vez de ás {{vieja}}.",
+  "sin cambio": "sen cambio",
+  "El {{dia}}, jornada en curso: lleva {{antes}} y con el cambio llevaría {{despues}} ({{diferencia}}).": "O {{dia}}, xornada en curso: leva {{antes}} e co cambio levaría {{despues}} ({{diferencia}}).",
+  "El {{dia}} se queda en {{antes}} trabajadas.": "O {{dia}} queda en {{antes}} traballadas.",
+  "El {{dia}} pasaría de {{antes}} a {{despues}} trabajadas ({{diferencia}}).": "O {{dia}} pasaría de {{antes}} a {{despues}} traballadas ({{diferencia}})."
 }

@@ -126,6 +126,7 @@ class WorkedDaySerializer(serializers.Serializer):
     after_seconds = serializers.IntegerField()
     before_incidents = serializers.ListField(child=serializers.CharField())
     after_incidents = serializers.ListField(child=serializers.CharField())
+    in_progress = serializers.BooleanField()
 
 
 class ResolutionSerializer(serializers.Serializer):

@@ -1273,6 +1273,18 @@
   "Recordatorios de fichar": "Recordatoris de fitxar",
   "Cuando empieza tu turno y no has fichado, o se queda la jornada abierta.": "Quan comença el teu torn i no has fitxat, o es queda la jornada oberta.",
   "Ahora no": "Ara no",
-  "Tiempo de trabajo del {{dia}}:": "Temps de treball del {{dia}}:",
-  "Quedaría con incidencias: {{cuales}}": "Quedaria amb incidències: {{cuales}}"
+  "Quedaría con incidencias: {{cuales}}": "Quedaria amb incidències: {{cuales}}",
+  "Pide anular la entrada del {{dia}} a las {{vieja}}.": "Demana anul·lar l'entrada del {{dia}} a les {{vieja}}.",
+  "Pide anular la salida del {{dia}} a las {{vieja}}.": "Demana anul·lar la sortida del {{dia}} a les {{vieja}}.",
+  "Pide añadir una entrada el {{dia}} a las {{nueva}}.": "Demana afegir una entrada el {{dia}} a les {{nueva}}.",
+  "Pide añadir una salida el {{dia}} a las {{nueva}}.": "Demana afegir una sortida el {{dia}} a les {{nueva}}.",
+  "{{hora}} del {{dia}}": "{{hora}} del {{dia}}",
+  "Pide cambiar la entrada del {{dia}} a las {{vieja}} por una salida a las {{nueva}}.": "Demana canviar l'entrada del {{dia}} a les {{vieja}} per una sortida a les {{nueva}}.",
+  "Pide cambiar la salida del {{dia}} a las {{vieja}} por una entrada a las {{nueva}}.": "Demana canviar la sortida del {{dia}} a les {{vieja}} per una entrada a les {{nueva}}.",
+  "Pide poner la entrada del {{dia}} a las {{nueva}} en vez de a las {{vieja}}.": "Demana posar l'entrada del {{dia}} a les {{nueva}} en lloc de a les {{vieja}}.",
+  "Pide poner la salida del {{dia}} a las {{nueva}} en vez de a las {{vieja}}.": "Demana posar la sortida del {{dia}} a les {{nueva}} en lloc de a les {{vieja}}.",
+  "sin cambio": "sense canvi",
+  "El {{dia}}, jornada en curso: lleva {{antes}} y con el cambio llevaría {{despues}} ({{diferencia}}).": "El {{dia}}, jornada en curs: porta {{antes}} i amb el canvi en portaria {{despues}} ({{diferencia}}).",
+  "El {{dia}} se queda en {{antes}} trabajadas.": "El {{dia}} es queda en {{antes}} treballades.",
+  "El {{dia}} pasaría de {{antes}} a {{despues}} trabajadas ({{diferencia}}).": "El {{dia}} passaria de {{antes}} a {{despues}} treballades ({{diferencia}})."
 }
