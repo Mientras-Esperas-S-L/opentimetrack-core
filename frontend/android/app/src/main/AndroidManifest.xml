@@ -54,4 +54,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Dónde se ficha, solo si la empresa lo tiene encendido. La vista
+         web la pide al fichar; Android pregunta a la persona la primera vez. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 </manifest>

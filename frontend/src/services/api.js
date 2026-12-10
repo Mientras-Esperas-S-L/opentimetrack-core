@@ -465,11 +465,13 @@ export const getToday = () => get('/punches/today/')
  *  de él---. Se manda solo si la persona lo ha dicho: vacío es «no consta», y
  *  eso es más honesto que suponer «presencial» y llenar el registro de un dato
  *  que nadie ha afirmado. */
-export const clock = (deviceId, { interval, workMode } = {}) =>
+export const clock = (deviceId, { interval, workMode, location } = {}) =>
   post('/punches/', {
     device_id: deviceId,
     ...(interval ? { interval } : {}),
     ...(workMode ? { work_mode: workMode } : {}),
+    // Dónde, si la empresa lo guarda. Sin ella se ficha igual.
+    ...(location ? { location } : {}),
   })
 export const getPunches = async (params) => page(await get('/punches/', params))
 /** Todos los fichajes del periodo, sin partir ninguna jornada. */

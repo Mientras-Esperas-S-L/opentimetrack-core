@@ -1286,5 +1286,13 @@
   "sin cambio": "sense canvi",
   "El {{dia}}, jornada en curso: lleva {{antes}} y con el cambio llevaría {{despues}} ({{diferencia}}).": "El {{dia}}, jornada en curs: porta {{antes}} i amb el canvi en portaria {{despues}} ({{diferencia}}).",
   "El {{dia}} se queda en {{antes}} trabajadas.": "El {{dia}} es queda en {{antes}} treballades.",
-  "El {{dia}} pasaría de {{antes}} a {{despues}} trabajadas ({{diferencia}}).": "El {{dia}} passaria de {{antes}} a {{despues}} treballades ({{diferencia}})."
+  "El {{dia}} pasaría de {{antes}} a {{despues}} trabajadas ({{diferencia}}).": "El {{dia}} passaria de {{antes}} a {{despues}} treballades ({{diferencia}}).",
+  "Guardar la ubicación de cada fichaje": "Desar la ubicació de cada fitxatge",
+  "Tu empresa guarda dónde fichas, si el móvil lo permite.": "La teva empresa desa on fitxes, si el mòbil ho permet.",
+  "Al fichar desde la web o el móvil se guarda el sitio, si el dispositivo lo da. La persona lo ve avisado en la pantalla de fichar. Nunca se impide fichar por no tenerla, y se borra con los datos de seguridad.": "En fitxar des del web o el mòbil es desa el lloc, si el dispositiu el dona. La persona ho veu avisat a la pantalla de fitxar. Mai s'impedeix fitxar per no tenir-la, i s'esborra amb les dades de seguretat.",
+  "Dónde se ficha": "On es fitxa",
+  "No se pide ni se guarda la ubicación.": "No es demana ni es desa la ubicació.",
+  "Para quien empieza a trabajar en la calle, sin pasar antes por la oficina.": "Per a qui comença a treballar al carrer, sense passar abans per l'oficina.",
+  "Mapa": "Mapa",
+  "Ver en el mapa dónde fichó {{quien}} a las {{hora}}": "Veure al mapa on va fitxar {{quien}} a les {{hora}}"
 }
