@@ -18,6 +18,7 @@ import AvisosDeTurno from '../components/AvisosDeTurno.jsx'
 import CorrectionDialog from '../components/CorrectionDialog.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { clock, getMyShiftToday, getToday, requestCorrection } from '../services/api.js'
+import { pedirUbicacion } from '../services/ubicacion.js'
 import { dateOf, durationOf, hhmmss, localInputOf, timeOf } from '../components/format.js'
 import { serverAt, serverClockReady } from '../services/serverClock.js'
 import { alCatalogo, localeDeFechas } from '../i18n/index.js'
@@ -196,13 +197,15 @@ export default function Clock() {
   const [modo, setModo] = useState(() => modoDeHoy(hoy))
 
   const punch = useMutation({
-    mutationFn: (que = {}) =>
+    mutationFn: async (que = {}) =>
       clock(`web-${navigator.userAgentData?.platform ?? navigator.platform ?? 'unknown'}`, {
         interval: que.interval,
         // Solo en la entrada de la jornada: es lo que abre el tramo, y todo lo
         // descriptivo viaja en el evento que abre. Mandarlo al salir lo pondría
         // en un fichaje que no describe nada.
         workMode: que.interval || working ? undefined : modo,
+        // Dónde, solo si la empresa lo guarda. Si no llega, se ficha igual.
+        location: today?.punch_location ? await pedirUbicacion() : undefined,
       }),
     onSuccess: (registrado) => {
       setError(null)
@@ -475,6 +478,13 @@ export default function Clock() {
                   {t('Empezar una pausa')}
                 </Button>
               </Box>
+            )}
+
+            {/* Se dice antes de pulsar, no después: la persona tiene que saberlo. */}
+            {today?.punch_location && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
+                {t('Tu empresa guarda dónde fichas, si el móvil lo permite.')}
+              </Typography>
             )}
           </>
         )}

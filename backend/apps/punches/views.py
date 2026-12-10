@@ -93,6 +93,18 @@ def _refuse_unless_justified(request, data) -> dict:
     return {"exception": {"reason": reason}}
 
 
+def _with_location_if_kept(request, data, evidence: dict) -> dict:
+    """La evidencia, con la ubicación del fichaje solo si la empresa la guarda.
+
+    Apagado, lo que mande el cliente se tira: minimización. Tampoco entra por la
+    puerta de `evidence`, para que el ajuste no se pueda saltar.
+    """
+    evidence.pop("location", None)
+    if request.user.tenant.punch_location and data.get("location"):
+        evidence["location"] = data["location"]
+    return evidence
+
+
 def acting_application_name(request) -> str:
     """The application acting for the person, when the session came from an assertion."""
     return _claim(request, "act_app")
@@ -274,7 +286,9 @@ class PunchViewSet(
             device_id=data.get("device_id", ""),
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
             trigger=data.get("trigger") or "MANUAL",
-            evidence={**(data.get("evidence") or {}), **excepcion},
+            evidence=_with_location_if_kept(
+                request, data, {**(data.get("evidence") or {}), **excepcion}
+            ),
             declared_at=data.get("declared_at"),
         )
 
@@ -317,6 +331,9 @@ class PunchViewSet(
                 # adelantada, así que quien fichaba a las 23:30 veía las 00:30
                 # y su jornada empezaba, en pantalla, al día siguiente.
                 "time_zone": str(request.user.tzinfo),
+                # Si la empresa guarda dónde se ficha: la pantalla lo avisa
+                # y pide la ubicación al dispositivo.
+                "punch_location": request.user.tenant.punch_location,
                 **estado.as_dict(),
             }
         )

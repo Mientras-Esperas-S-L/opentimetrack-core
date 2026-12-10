@@ -603,6 +603,33 @@ export default function Settings() {
           </Stack>
         </Panel>
 
+        {/* Para quien empieza la jornada en la calle, sin pasar por la oficina.
+            Apagado de serie: la ubicación es un dato sensible y solo se guarda si
+            la empresa tiene para qué. */}
+        <Panel
+          title={t('Dónde se ficha')}
+          hint={t('Para quien empieza a trabajar en la calle, sin pasar antes por la oficina.')}
+        >
+          <Stack sx={{ gap: 2 }}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={Boolean(form.punch_location)}
+                  onChange={(event) => setForm({ ...form, punch_location: event.target.checked })}
+                />
+              }
+              label={t('Guardar la ubicación de cada fichaje')}
+            />
+            <Typography variant="caption" color="text.secondary" sx={{ mt: -1 }}>
+              {form.punch_location
+                ? t(
+                    'Al fichar desde la web o el móvil se guarda el sitio, si el dispositivo lo da. La persona lo ve avisado en la pantalla de fichar. Nunca se impide fichar por no tenerla, y se borra con los datos de seguridad.',
+                  )
+                : t('No se pide ni se guarda la ubicación.')}
+            </Typography>
+          </Stack>
+        </Panel>
+
         <Panel
           title={t('Vacaciones')}
           hint={t('Estos valores salen del convenio. El sistema no los conoce: los aplica.')}

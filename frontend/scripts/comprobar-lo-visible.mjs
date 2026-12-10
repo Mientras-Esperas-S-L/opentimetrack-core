@@ -47,6 +47,9 @@ const NO_SE_TRADUCE = {
     'FCM: no token': 'error interno: la pantalla no lo enseña, relee el estado',
     'FCM: registration failed': 'error interno: la pantalla no lo enseña, relee el estado',
   },
+  'src/pages/admin/Timesheet.jsx': {
+    'noopener noreferrer': 'atributo HTML del enlace al mapa, no un texto',
+  },
   'src/services/install.js': {
     '(display-mode: standalone)': 'consulta de medios de CSS, no un texto',
   },

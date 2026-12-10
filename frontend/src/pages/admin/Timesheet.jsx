@@ -24,6 +24,7 @@ import Typography from '@mui/material/Typography'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import EditNoteIcon from '@mui/icons-material/EditNote'
+import PlaceIcon from '@mui/icons-material/Place'
 
 import {
   getAllPunches,
@@ -48,6 +49,7 @@ import { firstOfThisMonth, today } from '../../components/format.js'
 import { dateOf, instantFromLocal, timeOf, timeOfWithSeconds } from '../../components/format.js'
 import { useAuth } from '../../hooks/useAuth.js'
 import { alCatalogo } from '../../i18n/index.js'
+import { enlaceAlMapa } from '../../services/ubicacion.js'
 
 /** Groups the flat list of events by local day, newest first.
  *
@@ -126,6 +128,24 @@ function TablaDeFichajes({ eventos, employee, zone, conFecha = false, setCorrect
                   sx={{ gap: 1, justifyContent: 'flex-end', alignItems: 'center' }}
                 >
                   <SourceChip source={punch.source} />
+                  {/* Dónde se fichó, si la empresa lo guarda. */}
+                  {punch.location && (
+                    <Button
+                      size="small"
+                      component="a"
+                      href={enlaceAlMapa(punch.location)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      startIcon={<PlaceIcon fontSize="small" />}
+                      sx={{ minWidth: 0, px: 1 }}
+                      aria-label={t('Ver en el mapa dónde fichó {{quien}} a las {{hora}}', {
+                        quien: punch.employee_name,
+                        hora: timeOfWithSeconds(punch.timestamp, punch.time_zone ?? zone),
+                      })}
+                    >
+                      {t('Mapa')}
+                    </Button>
+                  )}
                   {punch.is_active !== false && setCorrecting && (
                     <Button
                       size="small"
@@ -522,7 +542,9 @@ export default function Timesheet() {
                 'Corrección propuesta a {{quien}}. El fichaje no cambia hasta que la acepte; mientras, está en «Por decidir», pestaña «Sin acuerdo».',
                 { quien: propuesta.employee_name },
               )
-            : t('Corrección registrada. El fichaje no cambia hasta que se apruebe en «Por decidir».')}
+            : t(
+                'Corrección registrada. El fichaje no cambia hasta que se apruebe en «Por decidir».',
+              )}
         </Alert>
       )}
 

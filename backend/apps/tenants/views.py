@@ -40,6 +40,7 @@ class CompanySerializer(serializers.ModelSerializer):
             "leave_days_are_working_days",
             "leave_year_start_month",
             "managers_see_whole_company",
+            "punch_location",
             "record_retention_years",
             "security_metadata_retention_days",
         ]

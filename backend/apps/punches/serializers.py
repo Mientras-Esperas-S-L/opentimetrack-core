@@ -30,6 +30,7 @@ class PunchSerializer(serializers.ModelSerializer):
     time_zone = serializers.SerializerMethodField()
     source_display = serializers.CharField(source="get_source_display", read_only=True)
     was_deferred = serializers.BooleanField(read_only=True)
+    location = serializers.SerializerMethodField()
 
     class Meta:
         model = Punch
@@ -55,6 +56,7 @@ class PunchSerializer(serializers.ModelSerializer):
             "source_display",
             "source_application",
             "trigger",
+            "location",
             "recorded_by",
             "device_id",
             "hash_integrity",
@@ -62,6 +64,12 @@ class PunchSerializer(serializers.ModelSerializer):
             "voided_at",
         ]
         read_only_fields = fields
+
+    def get_location(self, obj) -> dict | None:
+        # Dónde se fichó, si se guardó. Desaparece con la purga de los
+        # metadatos de seguridad, como la IP.
+        ubicacion = (obj.evidence or {}).get("location")
+        return ubicacion if isinstance(ubicacion, dict) else None
 
     def get_time_zone(self, obj) -> str:
         # El que se guardó con el fichaje. El de la persona solo para los
@@ -96,6 +104,22 @@ def validate_evidence(value):
             % {"size": tamaño, "max": EVIDENCE_MAX_CHARS}
         )
     return value
+
+
+class PunchLocationSerializer(serializers.Serializer):
+    """Dónde estaba el dispositivo al fichar: grados WGS84 y precisión en metros."""
+
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+    accuracy = serializers.FloatField(min_value=0, required=False, allow_null=True)
+
+    def to_internal_value(self, data):
+        valor = super().to_internal_value(data)
+        # Seis decimales son unos 10 cm: de sobra, y no da más de lo que hay.
+        salida = {"lat": round(valor["lat"], 6), "lon": round(valor["lon"], 6)}
+        if valor.get("accuracy") is not None:
+            salida["accuracy"] = round(valor["accuracy"])
+        return salida
 
 
 #: Lo que hay que escribir para fichar por la puerta que no es la normal. Corto, pero
@@ -134,6 +158,9 @@ class PunchWriteSerializer(serializers.Serializer):
         choices=PunchTrigger.choices, required=False, default=PunchTrigger.MANUAL
     )
     evidence = serializers.JSONField(required=False, default=dict, validators=[validate_evidence])
+    #: Dónde se fichó. Solo se guarda si la empresa lo tiene encendido
+    #: (`Tenant.punch_location`); si no, se descarta sin error.
+    location = PunchLocationSerializer(required=False)
     #: Solo se mira cuando la empresa dice que la puerta normal es la aplicación
     #: integrada. Ver `Tenant.punch_entry` y apps/punches/views.py.
     exception_reason = serializers.CharField(

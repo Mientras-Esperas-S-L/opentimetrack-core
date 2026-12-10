@@ -79,6 +79,7 @@ export const CAMPOS = {
   language: alCatalogo('Idioma'),
   administrator: alCatalogo('Quién la administra'),
   managers_see_whole_company: alCatalogo('Los responsables ven toda la empresa'),
+  punch_location: alCatalogo('Guardar la ubicación de cada fichaje'),
   basis: alCatalogo('Con qué amparo se organizó el registro'),
   reference: alCatalogo('Cuál (convenio o acuerdo)'),
   in_force_since: alCatalogo('En vigor desde'),

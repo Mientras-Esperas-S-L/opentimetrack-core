@@ -149,6 +149,21 @@ class Tenant(BaseModel):
         ),
     )
 
+    # Where somebody clocks in, for people who start the day on the street, not at an
+    # office. Off by default: a location is sensitive and only worth taking
+    # when the company has a reason for it. It travels in the punch's `evidence`, outside
+    # the integrity hash, and is purged with the rest of the security metadata.
+    punch_location = models.BooleanField(
+        _("keep the location of each punch"),
+        default=False,
+        help_text=_(
+            "On: when somebody clocks in from the web or the phone, the place is kept with "
+            "the punch, if the device gives it. Off: nothing is asked and nothing is kept. "
+            "The person is told on the clock-in screen. A punch is never refused for lack "
+            "of a location."
+        ),
+    )
+
     # ------------------------------------------------- where punching comes from
 
     class PunchEntry(models.TextChoices):
