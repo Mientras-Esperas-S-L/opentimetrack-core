@@ -419,7 +419,7 @@ persona, no se aplica sola: pasa a esperar su conformidad (ver
 
 `slug: ott.por-decidir`
 
-Tres pestañas con el número de pendientes en cada una.
+Una pestaña por cola, con el número de pendientes en cada una.
 
 **Ausencias.** Aprobar es un clic; rechazar abre un cuadro para el motivo. La
 asimetría es deliberada: un rechazo es lo que la persona va a leer y preguntar,
@@ -439,6 +439,26 @@ contestado.
 - **Aplicar sin acuerdo** lo aplica dejando constancia. Dice antes qué va a
   constar.
 - **Retirar la propuesta** la cancela.
+
+**Sin fichar.** Turnos del cuadrante que terminaron sin ningún fichaje y sin
+ausencia que los cubra. No salen los festivos del centro, los días en que la
+persona no estaba contratada, los turnos que se pasaron a otra persona ni lo
+que ya está en trámite (una ausencia pendiente o una propuesta de fichaje). El
+turno de noche cuenta en el día en que empieza y no sale hasta que termina.
+Solo se miran los turnos que terminaron después de activarse la función: lo
+anterior no sale nunca.
+
+- **Registrar ausencia** abre el diálogo de siempre con la persona y el día ya
+  puestos. Queda pendiente en **Ausencias**.
+- **Añadir el fichaje olvidado** propone a la persona la entrada y la salida con
+  las horas del turno, con motivo obligatorio. Queda en **Sin acuerdo** hasta
+  que la acepte.
+- **Falta sin justificar** pide una nota y avisa a la persona por correo y en
+  la aplicación. No toca el registro y se puede **deshacer**; las dos cosas
+  quedan en la actividad.
+
+Si es la persona quien se olvidó de fichar, también puede pedir la corrección
+desde **Mi jornada**: mientras está pendiente, el turno sale de esta lista.
 
 > **Nadie resuelve su propio caso.** Un responsable no puede aprobar una
 > corrección sobre su propio registro ni sus propias vacaciones: tiene que

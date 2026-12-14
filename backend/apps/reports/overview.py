@@ -93,6 +93,7 @@ class OverviewView(APIView):
         `overtime_pending` por si algún cliente viejo lo mira.
         """
         from apps.absences.recovery import pending_recoveries
+        from apps.punches.missed import pending_missed_shifts
         from apps.punches.overtime import overtime_window, pending_overtime
 
         primero, ultimo = overtime_window()
@@ -112,6 +113,10 @@ class OverviewView(APIView):
             "overtime": len(
                 pending_overtime(company=company, first=primero, last=ultimo, scope=alcance)
             ),
+            # Turnos que terminaron sin un fichaje y que nadie ha resuelto. Van
+            # en «Por decidir» con lo demás: un número que no los contara diría
+            # que la cola está vacía cuando no lo está.
+            "missed_shifts": len(pending_missed_shifts(company=company, scope=alcance)),
             # Se mantiene por si un cliente viejo lo lee. Ahora hay número.
             "overtime_pending": True,
         }

@@ -514,6 +514,12 @@ export const getPendingAbsences = async () => rows(await get('/absences/pending/
 export const getPendingOvertime = async () => (await get('/overtime/')).pending ?? []
 export const decideOvertime = (payload) => post('/overtime/', payload)
 
+// Turnos que terminaron sin un fichaje. `pending` son los por resolver y
+// `unjustified` los ya anotados como falta sin justificar, que se pueden deshacer.
+export const getMissedShifts = () => get('/missed-shifts/')
+export const markMissedShiftUnjustified = (payload) => post('/missed-shifts/', payload)
+export const undoMissedShift = (payload) => post('/missed-shifts/undo/', payload)
+
 /** Días de vacaciones que una baja se comió y esperan confirmación (art. 38.3). */
 export const getHolidayRecoveries = async () => (await get('/holiday-recoveries/')).pending ?? []
 export const confirmHolidayRecovery = (payload) => post('/holiday-recoveries/', payload)

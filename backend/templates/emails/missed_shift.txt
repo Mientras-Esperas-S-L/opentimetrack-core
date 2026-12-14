@@ -1,0 +1,18 @@
+{% load i18n %}{% if undone %}{% blocktranslate %}Hello {{ first_name }},
+
+{{ company }} no longer records your shift of {{ day }} as an unjustified
+absence. It is pending again until it is resolved another way: an absence, or
+the clock events you forgot.{% endblocktranslate %}
+{% else %}{% blocktranslate %}Hello {{ first_name }},
+
+You had a shift on {{ day }} at {{ company }} and there are no clock events for
+it. There is no absence covering that day either, so it has been recorded as an
+unjustified absence.{% endblocktranslate %}
+
+{% blocktranslate %}Recorded by: {{ decided_by }}{% endblocktranslate %}
+{% blocktranslate %}Reason given: {{ note }}{% endblocktranslate %}
+
+{% blocktranslate %}If you worked that day or had a reason not to, tell your company:
+they can add the clock events you forgot, or record the absence, and this is
+undone.{% endblocktranslate %}
+{% endif %}

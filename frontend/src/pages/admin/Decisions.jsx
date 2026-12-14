@@ -29,6 +29,7 @@ import {
   decideOvertime,
   getCorrections,
   getHolidayRecoveries,
+  getMissedShifts,
   getPendingAbsences,
   getPendingOvertime,
   getScheduleAdaptations,
@@ -55,6 +56,7 @@ import {
   timeOf,
 } from '../../components/format.js'
 import AdaptationQueue from '../../components/AdaptationQueue.jsx'
+import TurnosSinFichar from '../../components/TurnosSinFichar.jsx'
 import CorrectionInWords from '../../components/CorrectionInWords.jsx'
 import RejectDialog from '../../components/RejectDialog.jsx'
 import { FilterBar, PickFilter, SearchField } from '../../components/filters.jsx'
@@ -409,7 +411,9 @@ export default function Decisions() {
   // Fichajes manda aquí a quien acaba de proponer una corrección, y la busca en
   // «Sin acuerdo», que es donde espera la respuesta de la persona.
   const { state: llegada } = useLocation()
-  const [tab, setTab] = useState(llegada?.pestaña === 'sin-acuerdo' ? 2 : 0)
+  const [tab, setTab] = useState(
+    llegada?.pestaña === 'sin-acuerdo' ? 2 : llegada?.pestaña === 'sin-fichar' ? 6 : 0,
+  )
   const [error, setError] = useState(null)
   const [rejecting, setRejecting] = useState(null)
   const [confirming, setConfirming] = useState(null)
@@ -464,11 +468,16 @@ export default function Decisions() {
     queryFn: () => getScheduleAdaptations({ status: 'PENDING' }),
   })
 
+  // Turnos que terminaron sin un fichaje y sin nada que los cubra. La cola se
+  // resuelve en su propio componente; aquí solo se pide y se cuenta.
+  const missed = useQuery({ queryKey: ['missed-shifts'], queryFn: getMissedShifts })
+
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['absences'] })
     queryClient.invalidateQueries({ queryKey: ['punches'] })
     queryClient.invalidateQueries({ queryKey: ['corrections'] })
     queryClient.invalidateQueries({ queryKey: ['overview'] })
+    queryClient.invalidateQueries({ queryKey: ['missed-shifts'] })
   }
 
   const decide = useMutation({
@@ -599,6 +608,7 @@ export default function Decisions() {
   const overtimeRows = overtime.data ?? []
   const recoveryRows = recoveries.data ?? []
   const adaptationRows = adaptations.data?.rows ?? []
+  const missedRows = missed.data?.pending ?? []
   // Por persona, y quien más tiempo acumula primero: la cola es de excepciones
   // y la excepción grande no puede quedar debajo de treinta días de cinco
   // minutos. Los días llegan ya ordenados por fecha desde el servidor.
@@ -622,7 +632,15 @@ export default function Decisions() {
   )
 
   const peopleHere = peopleIn(
-    tab === 0 ? absenceRows : tab === 1 ? correctionRows : tab === 2 ? openRows : overtimeRows,
+    tab === 0
+      ? absenceRows
+      : tab === 1
+        ? correctionRows
+        : tab === 2
+          ? openRows
+          : tab === 6
+            ? missedRows
+            : overtimeRows,
   )
   // Al resolver la última solicitud de alguien, esa persona desaparece de la
   // lista y el filtro se quedaba apuntando a nadie: la pantalla decía «ninguna
@@ -699,7 +717,13 @@ export default function Decisions() {
 
       {/* Cambiar de pestaña con un filtro puesto dejaba la siguiente vacía sin
           explicación. Se limpia al cambiar. */}
+      {/* Desplazable: con siete colas la fila no cabe, y sin esto MUI cortaba
+          la primera pestaña y el contador de la última, y la raya de la activa
+          caía debajo de otra. */}
       <Tabs
+        variant="scrollable"
+        scrollButtons="auto"
+        allowScrollButtonsMobile
         value={tab}
         onChange={(_, next) => {
           setTab(next)
@@ -777,6 +801,13 @@ export default function Decisions() {
               sx={{ pr: 1.5 }}
             >
               {t('Adaptaciones de jornada')}
+            </Badge>
+          }
+        />
+        <Tab
+          label={
+            <Badge max={999} badgeContent={missedRows.length} color="secondary" sx={{ pr: 1.5 }}>
+              {t('Sin fichar')}
             </Badge>
           }
         />
@@ -1393,6 +1424,15 @@ export default function Decisions() {
         ))}
 
       {tab === 5 && <AdaptationQueue rows={adaptationRows} loading={adaptations.isLoading} />}
+
+      {tab === 6 && (
+        <TurnosSinFichar
+          rows={missedRows.filter((row) => mine(row) && matches(search, row.employee_name))}
+          unjustified={missed.data?.unjustified ?? []}
+          loading={missed.isLoading}
+          error={missed.error}
+        />
+      )}
 
       <ConfirmDialog
         request={confirming}

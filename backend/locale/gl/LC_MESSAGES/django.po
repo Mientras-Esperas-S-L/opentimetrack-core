@@ -5674,3 +5674,89 @@ msgstr "dispositivos coa aplicación"
 
 msgid "token"
 msgstr "token"
+
+msgid "Recorded a missed shift as unjustified"
+msgstr "Anotou unha quenda sen fichar como falta sen xustificar"
+
+msgid "Undid an unjustified missed shift"
+msgstr "Desfixo unha falta sen xustificar"
+
+msgid "Say why the shift is recorded as an unjustified absence."
+msgstr "Di por que a quenda queda como falta sen xustificar."
+
+msgid "That day is not a missed shift any more. Reload the list."
+msgstr "Ese día xa non é unha quenda sen fichar. Volve cargar a lista."
+
+msgid "That day is not recorded as an unjustified absence."
+msgstr "Ese día non consta como falta sen xustificar."
+
+msgid "a missed shift"
+msgstr "unha quenda sen fichar"
+
+msgid "A missed shift is no longer recorded as unjustified"
+msgstr "Unha quenda xa non consta como falta sen xustificar"
+
+#, python-format
+msgid "Your shift of %(day)s is no longer recorded as an unjustified absence."
+msgstr "A túa quenda do %(day)s xa non consta como falta sen xustificar."
+
+msgid "A shift of yours is recorded as an unjustified absence"
+msgstr "Unha quenda túa consta como falta sen xustificar"
+
+#, python-format
+msgid "Your shift of %(day)s had no clock events and is recorded as an unjustified absence. If that is wrong, tell your company."
+msgstr "A túa quenda do %(day)s non ten fichaxes e consta como falta sen xustificar. Se non é así, dillo á túa empresa."
+
+msgid "unjustified missed shift"
+msgstr "falta sen xustificar"
+
+msgid "unjustified missed shifts"
+msgstr "faltas sen xustificar"
+
+msgid "missed shifts are looked for since"
+msgstr "búscanse quendas sen fichar desde"
+
+msgid "Shifts that ended before this moment are never listed as missed. Set when the feature arrived, or when the company was created."
+msgstr "As quendas que remataron antes deste momento nunca saen como sen fichar. Fíxase ao chegar a función, ou ao dar de alta a empresa."
+
+#, python-format
+msgid "Recorded by: %(decided_by)s"
+msgstr "Anotouno: %(decided_by)s"
+
+#, python-format
+msgid ""
+"Hello %(first_name)s,\n"
+"\n"
+"%(company)s no longer records your shift of %(day)s as an unjustified\n"
+"absence. It is pending again until it is resolved another way: an absence, or\n"
+"the clock events you forgot."
+msgstr ""
+"Ola %(first_name)s,\n"
+"\n"
+"%(company)s xa non anota a túa quenda do %(day)s como falta sen\n"
+"xustificar. Volve estar pendente ata que se resolva doutra forma: cunha\n"
+"ausencia, ou coas fichaxes que esqueciches."
+
+#, python-format
+msgid ""
+"Hello %(first_name)s,\n"
+"\n"
+"You had a shift on %(day)s at %(company)s and there are no clock events for\n"
+"it. There is no absence covering that day either, so it has been recorded as an\n"
+"unjustified absence."
+msgstr ""
+"Ola %(first_name)s,\n"
+"\n"
+"Tiñas quenda o %(day)s en %(company)s e non hai fichaxes dese día.\n"
+"Tampouco hai unha ausencia que a cubra, así que quedou anotada como falta sen\n"
+"xustificar."
+
+msgid ""
+"If you worked that day or had a reason not to, tell your company:\n"
+"they can add the clock events you forgot, or record the absence, and this is\n"
+"undone."
+msgstr ""
+"Se traballaches ese día ou tiñas un motivo para non ir, dillo á túa empresa:\n"
+"pode engadir as fichaxes que esqueciches ou rexistrar a ausencia, e isto\n"
+"desfaise."
+

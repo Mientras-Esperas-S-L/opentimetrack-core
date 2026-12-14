@@ -18,6 +18,7 @@ from apps.help.views import HelpArticleView, HelpIndexView, HelpSearchView
 from apps.notifications.views import NativePushDeviceView, PushKeyView, PushSubscriptionView
 from apps.punches.correction_views import CorrectionViewSet
 from apps.punches.delegated import DelegatedPunchView
+from apps.punches.missed_views import MissedShiftUndoView, MissedShiftView
 from apps.punches.overtime_views import OvertimeView
 from apps.punches.views import PunchViewSet
 from apps.reports.delivery import RecordDeliveryView
@@ -178,6 +179,12 @@ urlpatterns = [
     ),
     path("api/app/sessions/", ApplicationSessionView.as_view(), name="app-sessions"),
     path("api/overtime/", OvertimeView.as_view(), name="overtime"),
+    path("api/missed-shifts/", MissedShiftView.as_view(), name="missed-shifts"),
+    path(
+        "api/missed-shifts/undo/",
+        MissedShiftUndoView.as_view(),
+        name="missed-shifts-undo",
+    ),
     path(
         "api/holiday-recoveries/",
         HolidayRecoveryView.as_view(),

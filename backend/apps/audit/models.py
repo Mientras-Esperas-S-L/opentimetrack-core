@@ -67,6 +67,11 @@ class AuditAction(models.TextChoices):
     ABSENCE_CANCELLED = "ABSENCE_CANCELLED", _("Cancelled a leave request")
     OVERTIME_AUTHORISED = "OVERTIME_AUTHORISED", _("Authorised overtime")
     OVERTIME_REJECTED = "OVERTIME_REJECTED", _("Did not authorise overtime")
+    MISSED_SHIFT_UNJUSTIFIED = (
+        "MISSED_SHIFT_UNJUSTIFIED",
+        _("Recorded a missed shift as unjustified"),
+    )
+    MISSED_SHIFT_REOPENED = "MISSED_SHIFT_REOPENED", _("Undid an unjustified missed shift")
     HOLIDAY_RECOVERY_CONFIRMED = (
         "HOLIDAY_RECOVERY_CONFIRMED",
         _("Confirmed holiday recovered from sick leave"),
