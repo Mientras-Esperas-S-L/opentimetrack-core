@@ -667,6 +667,56 @@ class OvertimeDecision(TenantOwnedModel):
         }
 
 
+class MissedShiftDecision(TenantOwnedModel):
+    """Un turno sin ningún fichaje que administración da por falta sin justificar.
+
+    Como `OvertimeDecision`, es una capa encima del registro y no lo toca: no
+    crea ni anula fichajes. Solo dice que ese día había turno, no se fichó nada,
+    no hay ausencia que lo cubra y quien decide lo deja así.
+
+    Las otras dos salidas de un turno sin fichar ---registrar la ausencia o añadir
+    el fichaje olvidado--- no dejan fila aquí: van por sus propios caminos, que
+    ya guardan quién, cuándo y por qué. Ver `apps.punches.missed`.
+
+    Se puede deshacer, y deshacer borra la fila: la huella queda en la auditoría,
+    que es donde se guarda lo que pasó, y el turno vuelve a la cola.
+    """
+
+    employee = models.ForeignKey(
+        "users.User",
+        on_delete=models.CASCADE,
+        related_name="missed_shift_decisions",
+        verbose_name=_("employee"),
+    )
+    day = models.DateField(_("day"))
+    note = models.CharField(_("note"), max_length=200)
+    decided_by = models.ForeignKey(
+        "users.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="missed_shift_decisions_made",
+        verbose_name=_("decided by"),
+    )
+    #: Lo mismo que en las horas extra: la única administradora decidiendo sobre
+    #: sí misma, porque no había nadie más. Se guarda, no se esconde.
+    decided_alone = models.BooleanField(_("decided alone"), default=False)
+    decided_at = models.DateTimeField(_("decided at"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("unjustified missed shift")
+        verbose_name_plural = _("unjustified missed shifts")
+        ordering = ["-day"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee", "day"], name="one_missed_shift_decision_per_person_day"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.employee_id} {self.day}"
+
+
 class DelegatedPunchReceipt(TenantOwnedModel):
     """What an application already recorded under a key it chose.
 

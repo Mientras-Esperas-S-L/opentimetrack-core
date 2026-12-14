@@ -176,6 +176,13 @@ def _lo_suyo(m):
         ("GET", "/api/audit/", None),
         ("GET", "/api/audit/export/", None),
         ("GET", "/api/overtime/", None),
+        # Los turnos sin fichar de su gente, y resolverlos: como las horas extra.
+        ("GET", "/api/missed-shifts/", None),
+        (
+            "POST",
+            "/api/missed-shifts/undo/",
+            {"employee": curro, "day": local_today(m["curro"]).isoformat()},
+        ),
         ("GET", "/api/absences/pending/", None),
         ("GET", "/api/reports/payroll-summary/", None),
         ("GET", "/api/shifts/review/?from=2026-09-01&to=2026-09-30", None),
@@ -267,6 +274,8 @@ FUERA_A_PROPOSITO = {
     "api/^audit/export/$",
     "api/^audit/(?P<pk>[^/.]+)/$",
     "api/overtime/",
+    "api/missed-shifts/",
+    "api/missed-shifts/undo/",
     "api/holiday-recoveries/",
 }
 

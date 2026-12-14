@@ -5274,3 +5274,88 @@ msgstr "dispositivos con la aplicación"
 
 msgid "token"
 msgstr "token"
+
+msgid "Recorded a missed shift as unjustified"
+msgstr "Anotó un turno sin fichar como falta sin justificar"
+
+msgid "Undid an unjustified missed shift"
+msgstr "Deshizo una falta sin justificar"
+
+msgid "Say why the shift is recorded as an unjustified absence."
+msgstr "Di por qué el turno queda como falta sin justificar."
+
+msgid "That day is not a missed shift any more. Reload the list."
+msgstr "Ese día ya no es un turno sin fichar. Vuelve a cargar la lista."
+
+msgid "That day is not recorded as an unjustified absence."
+msgstr "Ese día no consta como falta sin justificar."
+
+msgid "a missed shift"
+msgstr "un turno sin fichar"
+
+msgid "A missed shift is no longer recorded as unjustified"
+msgstr "Un turno ya no consta como falta sin justificar"
+
+#, python-format
+msgid "Your shift of %(day)s is no longer recorded as an unjustified absence."
+msgstr "Tu turno del %(day)s ya no consta como falta sin justificar."
+
+msgid "A shift of yours is recorded as an unjustified absence"
+msgstr "Un turno tuyo consta como falta sin justificar"
+
+#, python-format
+msgid "Your shift of %(day)s had no clock events and is recorded as an unjustified absence. If that is wrong, tell your company."
+msgstr "Tu turno del %(day)s no tiene fichajes y consta como falta sin justificar. Si no es así, díselo a tu empresa."
+
+msgid "unjustified missed shift"
+msgstr "falta sin justificar"
+
+msgid "unjustified missed shifts"
+msgstr "faltas sin justificar"
+
+msgid "missed shifts are looked for since"
+msgstr "se buscan turnos sin fichar desde"
+
+msgid "Shifts that ended before this moment are never listed as missed. Set when the feature arrived, or when the company was created."
+msgstr "Los turnos que terminaron antes de este momento nunca salen como sin fichar. Se fija al llegar la función, o al dar de alta la empresa."
+
+#, python-format
+msgid "Recorded by: %(decided_by)s"
+msgstr "Lo anotó: %(decided_by)s"
+
+#, python-format
+msgid ""
+"Hello %(first_name)s,\n"
+"\n"
+"%(company)s no longer records your shift of %(day)s as an unjustified\n"
+"absence. It is pending again until it is resolved another way: an absence, or\n"
+"the clock events you forgot."
+msgstr ""
+"Hola %(first_name)s,\n"
+"\n"
+"%(company)s ya no anota tu turno del %(day)s como falta sin\n"
+"justificar. Vuelve a estar pendiente hasta que se resuelva de otra forma: con una\n"
+"ausencia, o con los fichajes que se te olvidaron."
+
+#, python-format
+msgid ""
+"Hello %(first_name)s,\n"
+"\n"
+"You had a shift on %(day)s at %(company)s and there are no clock events for\n"
+"it. There is no absence covering that day either, so it has been recorded as an\n"
+"unjustified absence."
+msgstr ""
+"Hola %(first_name)s,\n"
+"\n"
+"Tenías turno el %(day)s en %(company)s y no hay fichajes de ese día.\n"
+"Tampoco hay una ausencia que lo cubra, así que ha quedado anotado como falta sin\n"
+"justificar."
+
+msgid ""
+"If you worked that day or had a reason not to, tell your company:\n"
+"they can add the clock events you forgot, or record the absence, and this is\n"
+"undone."
+msgstr ""
+"Si trabajaste ese día o tenías un motivo para no ir, díselo a tu empresa:\n"
+"puede añadir los fichajes que se te olvidaron o registrar la ausencia, y esto se\n"
+"deshace."

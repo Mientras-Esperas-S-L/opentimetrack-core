@@ -7,6 +7,7 @@ import zoneinfo
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.common.models import BaseModel
@@ -161,6 +162,20 @@ class Tenant(BaseModel):
             "the punch, if the device gives it. Off: nothing is asked and nothing is kept. "
             "The person is told on the clock-in screen. A punch is never refused for lack "
             "of a location."
+        ),
+    )
+
+    # Desde cuándo se buscan turnos sin fichar. Lo fija la migración que trajo la
+    # función ---el momento del despliegue--- y, en una empresa nueva, su alta.
+    # Nunca hacia atrás: activarlo no puede llenar la cola de golpe con todo lo
+    # que pasó antes, cuando nadie lo estaba mirando. Un turno cuenta solo si
+    # termina después de este instante.
+    missed_shifts_since = models.DateTimeField(
+        _("missed shifts are looked for since"),
+        default=timezone.now,
+        help_text=_(
+            "Shifts that ended before this moment are never listed as missed. Set "
+            "when the feature arrived, or when the company was created."
         ),
     )
 

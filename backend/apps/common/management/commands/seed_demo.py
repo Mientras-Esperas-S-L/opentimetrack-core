@@ -141,6 +141,11 @@ class Command(BaseCommand):
             country="ES",
             time_zone="Europe/Madrid",
             annual_leave_days=23,
+            # Una semana hacia atrás, y no desde el alta como una empresa de
+            # verdad: la demostración siembra un mes de cuadrante, y desde el
+            # alta la cola de turnos sin fichar saldría siempre vacía. Una
+            # semana enseña la cola sin enterrarla.
+            missed_shifts_since=timezone.now() - timedelta(days=7),
         )
 
         with tenant_context(company.id):

@@ -240,6 +240,9 @@ COLLECTIONS = [
     "/api/absences/balance/",
     "/api/absences/pending/",
     "/api/overtime/",
+    # Quién no vino a trabajar y qué se decidió: una fuga entre empresas
+    # enseñaría las faltas de la plantilla ajena.
+    "/api/missed-shifts/",
     "/api/holiday-recoveries/",
     "/api/push/subscriptions/",
     "/api/push/devices/",
@@ -430,6 +433,25 @@ def test_they_cannot_change_or_resolve_anything_of_ours(ours, theirs):
                 "settlement": "PAID",
             },
         ),
+        # Anotarle una falta sin justificar a alguien de otra empresa, o
+        # quitársela, es decidir sobre su disciplina con la firma de un extraño.
+        (
+            "post",
+            "/api/missed-shifts/",
+            {
+                "employee": str(ours["worker"].id),
+                "day": local_today(ours["worker"]).isoformat(),
+                "note": "No vino.",
+            },
+        ),
+        (
+            "post",
+            "/api/missed-shifts/undo/",
+            {
+                "employee": str(ours["worker"].id),
+                "day": local_today(ours["worker"]).isoformat(),
+            },
+        ),
     ]
     landed = []
 
@@ -551,6 +573,24 @@ def test_a_worker_cannot_do_a_managers_job(ours):
                 "day": local_today(ours["other"]).isoformat(),
                 "authorise": True,
                 "settlement": "PAID",
+            },
+        ),
+        # Ni anotar ni quitar una falta sin justificar es cosa de quien no gestiona.
+        (
+            "post",
+            "/api/missed-shifts/",
+            {
+                "employee": str(ours["other"].id),
+                "day": local_today(ours["other"]).isoformat(),
+                "note": "No vino.",
+            },
+        ),
+        (
+            "post",
+            "/api/missed-shifts/undo/",
+            {
+                "employee": str(ours["other"].id),
+                "day": local_today(ours["other"]).isoformat(),
             },
         ),
     ]
@@ -818,6 +858,8 @@ def test_every_route_is_covered_by_this_sweep():
         "api/^audit/(?P<pk>[^/.]+)/$",
         "api/overview/",
         "api/overtime/",
+        "api/missed-shifts/",
+        "api/missed-shifts/undo/",
         "api/holiday-recoveries/",
         "api/push/subscriptions/",
         "api/push/devices/",

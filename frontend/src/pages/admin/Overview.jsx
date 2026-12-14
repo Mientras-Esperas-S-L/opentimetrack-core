@@ -131,7 +131,9 @@ export default function Overview() {
     // Las horas extra entran en la cifra grande ahora que se pueden contar.
     // Quedarse fuera era el fallo de la vuelta 2 en pequeño: la portada decía
     // un número y «Por decidir» tenía más cosas que ese número.
-    (espera.overtime ?? 0)
+    (espera.overtime ?? 0) +
+    // Los turnos que acabaron sin un fichaje, también en «Por decidir».
+    (espera.missed_shifts ?? 0)
 
   // Las horas extra ya traen número. Venían sin él porque contarlas costaba
   // medio segundo y esto se refresca cada minuto; ahora la misma lectura son
@@ -221,10 +223,7 @@ export default function Overview() {
         </Panel>
 
         <Stack sx={{ gap: 2 }}>
-          <Panel
-            title={t('Últimos 7 días')}
-            hint={t('Eventos de fichaje por día. No son horas.')}
-          >
+          <Panel title={t('Últimos 7 días')} hint={t('Eventos de fichaje por día. No son horas.')}>
             <WeekBars week={data.week} />
           </Panel>
 
@@ -272,6 +271,20 @@ export default function Overview() {
                     { cuantos: horasExtra },
                   )}
             </Typography>
+          )}
+          {decide && espera.missed_shifts > 0 && (
+            <Button
+              component={RouterLink}
+              to="/panel/decisiones"
+              state={{ pestaña: 'sin-fichar' }}
+              size="small"
+            >
+              {espera.missed_shifts === 1
+                ? t('Un turno terminó sin ningún fichaje')
+                : t('{{cuantos}} turnos terminaron sin ningún fichaje', {
+                    cuantos: espera.missed_shifts,
+                  })}
+            </Button>
           )}
         </Stack>
       </Box>

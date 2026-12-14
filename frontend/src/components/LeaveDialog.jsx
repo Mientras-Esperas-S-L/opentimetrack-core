@@ -149,7 +149,18 @@ const EMPTY = {
   reason: '',
 }
 
-export default function LeaveDialog({ open, onClose, onSubmit, saving, error, forPerson = false }) {
+/** `initial` rellena la persona y el día al abrir. Lo usa la cola de turnos sin
+ *  fichar: quien registra la ausencia de ese día no tiene por qué volver a
+ *  buscar a la persona ni a escribir la fecha. */
+export default function LeaveDialog({
+  open,
+  onClose,
+  onSubmit,
+  saving,
+  error,
+  forPerson = false,
+  initial = null,
+}) {
   const { t } = useTranslation()
   const [form, setForm] = useState(EMPTY)
   const [person, setPerson] = useState('')
@@ -160,8 +171,9 @@ export default function LeaveDialog({ open, onClose, onSubmit, saving, error, fo
   // Rellena las fechas al abrir y limpia al cerrar, sin efecto.
   if (open && !loaded) {
     setLoaded(true)
-    setForm({ ...EMPTY, start_date: today(), end_date: today() })
-    setPerson('')
+    const dia = initial?.day ?? today()
+    setForm({ ...EMPTY, start_date: dia, end_date: dia })
+    setPerson(initial?.person ?? '')
     setPartial(false)
   }
   if (!open && loaded) setLoaded(false)
@@ -232,8 +244,7 @@ export default function LeaveDialog({ open, onClose, onSubmit, saving, error, fo
     queryFn: () => getLeaveBalance(forPerson && person ? person : undefined),
     // También para vacaciones: es el que dice si la empresa cuenta en días
     // laborables o naturales, y la frase de debajo depende de eso.
-    enabled:
-      open && (esDescansoCompensatorio || esVacaciones) && (!forPerson || Boolean(person)),
+    enabled: open && (esDescansoCompensatorio || esVacaciones) && (!forPerson || Boolean(person)),
   })
   const deuda = esDescansoCompensatorio ? (saldoDeDescanso?.rest_debt ?? null) : null
 
@@ -308,6 +319,7 @@ export default function LeaveDialog({ open, onClose, onSubmit, saving, error, fo
                 label={t('De quién')}
                 value={person}
                 onChange={(id) => setPerson(id ?? '')}
+                knownNames={initial?.person ? { [initial.person]: initial.name } : undefined}
               />
             )}
 
@@ -554,8 +566,12 @@ export default function LeaveDialog({ open, onClose, onSubmit, saving, error, fo
                       saldoDeDescanso &&
                       ` ${
                         saldoDeDescanso.working_days
-                          ? t('Del saldo solo salen los que se iban a trabajar: ni fines de semana ni festivos.')
-                          : t('Tu empresa cuenta las vacaciones en días naturales: del saldo salen todos, también fines de semana y festivos.')
+                          ? t(
+                              'Del saldo solo salen los que se iban a trabajar: ni fines de semana ni festivos.',
+                            )
+                          : t(
+                              'Tu empresa cuenta las vacaciones en días naturales: del saldo salen todos, también fines de semana y festivos.',
+                            )
                       }`}
                   </Typography>
                 )}
