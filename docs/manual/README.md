@@ -459,6 +459,10 @@ anterior no sale nunca.
 
 Si es la persona quien se olvidó de fichar, también puede pedir la corrección
 desde **Mi jornada**: mientras está pendiente, el turno sale de esta lista.
+Para que lo haga, la mañana siguiente le llega un aviso, una sola vez, por
+correo y en la aplicación. Respeta sus preferencias: no llega a quien apagó los
+recordatorios ni dentro de la ventana de descanso. Si el turno ya está resuelto
+o en trámite, no se avisa.
 
 > **Nadie resuelve su propio caso.** Un responsable no puede aprobar una
 > corrección sobre su propio registro ni sus propias vacaciones: tiene que

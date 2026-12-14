@@ -1,0 +1,16 @@
+{% load i18n installation %}{% blocktranslate %}Hello {{ first_name }},
+
+You had a shift at {{ company }} on {{ day }} ({{ hours }}) and there are no clock
+events for it.
+
+If you worked it, ask for a correction with the real times you started and
+finished. If you did not, ask for the absence and attach the document if there
+is one. Either way, from "My day" in the app.{% endblocktranslate %}
+
+{% blocktranslate %}If nothing is done, your company will have to decide about that day, and it may
+record it as an unjustified absence.{% endblocktranslate %}
+
+{% blocktranslate %}This is only a reminder: nothing has been recorded for you. You can turn these off in your profile.{% endblocktranslate %}
+
+-------------------------------------------------------------------------------
+{% installation_name %}

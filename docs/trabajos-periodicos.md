@@ -4,7 +4,7 @@ OpenTimeTrack tiene cinco trabajos que se repiten solos:
 
 | Trabajo | Cada cuánto | Qué hace |
 |---|---|---|
-| `send_punch_reminders` | Cada pocos minutos | Avisa a quien empezó su turno y no ha fichado, o dejó la jornada abierta. Nunca ficha por nadie |
+| `send_punch_reminders` | Cada pocos minutos | Avisa a quien empezó su turno y no ha fichado, o dejó la jornada abierta. Y, una vez, la mañana siguiente a un turno que terminó sin ningún fichaje. Nunca ficha por nadie |
 | `send_shift_notices` | Cada pocos minutos | Avisa a quien le han cambiado el turno, cuando su cuadrante lleva `SHIFT_NOTICE_WAIT_MINUTES` (5 por defecto) sin cambios, con lo que de verdad cambió: pintar y deshacer no avisa. Si la persona abre sus avisos antes, los ve ya. Sin este trabajo el correo y la notificación no salen |
 | `purge_security_metadata` | Una vez al día | Borra la IP y el dispositivo de los fichajes que ya cumplieron su plazo de conservación |
 | `flushexpiredtokens` | Una vez al día | Tira los testigos de sesión caducados. Con la rotación activada se acumulan del orden de dos millones de filas al año en una empresa de doscientas personas, y cada una dice de quién era la sesión (art. 5.1.e RGPD) |

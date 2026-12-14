@@ -568,6 +568,9 @@ class PunchReminder(TenantOwnedModel):
     class Kind(models.TextChoices):
         CLOCK_IN = "CLOCK_IN", _("Missing entry")
         CLOCK_OUT = "CLOCK_OUT", _("Day left open")
+        #: Al día siguiente de un turno que terminó sin ningún fichaje. Va una sola
+        #: vez: la fila única por persona, día y tipo es la que lo garantiza.
+        MISSED = "MISSED", _("Shift ended with no clock events")
 
     employee = models.ForeignKey(
         "users.User",
