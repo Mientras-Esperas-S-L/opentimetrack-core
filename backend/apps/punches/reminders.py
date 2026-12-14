@@ -91,6 +91,8 @@ def reminders_due(company, now=None) -> list[DueReminder]:
         tenant=company, is_active=True, wants_punch_reminders=True
     )
 
+    off = _days_off(company, people, now)
+
     due: list[DueReminder] = []
     for person in people:
         local_now = now.astimezone(person.tzinfo)
@@ -117,8 +119,12 @@ def reminders_due(company, now=None) -> list[DueReminder]:
             # Missing entry: only for today, and only inside the shift. Nagging
             # about a shift that already ended helps nobody --- that is a
             # no-show for a manager to see, not a reminder for the worker.
+            # Ni en festivo ni de vacaciones: un horario fijo pintado para todo
+            # el año tiene turno el día de Navidad, y quien no viene ese día no
+            # se ha olvidado de nada. Tampoco mientras dura un permiso por horas.
             if (
                 day == today
+                and not _off_now(off, person, day, local_now)
                 and recon.status == "MISSING"
                 and planned_start + entry_tol <= local_now <= planned_end
                 and (already := _times_due(person, day, PunchReminder.Kind.CLOCK_IN, now))
@@ -127,15 +133,80 @@ def reminders_due(company, now=None) -> list[DueReminder]:
                 due.append(DueReminder(person, day, PunchReminder.Kind.CLOCK_IN, already))
 
             # Open day: the shift's end has passed and they are still clocked in.
+            # Y ya llevan sus horas: con horario flexible, quien entró a las 9:30
+            # en un turno de 8:00 a 16:00 sigue trabajando a las 16:00, y
+            # pedirle que cierre la jornada le haría fichar una salida falsa. El
+            # margen de salida no sirve para esto: es el mismo que decide desde
+            # cuándo cuenta una hora extra. Quien se fue sin fichar llega a sus
+            # horas igual ---la jornada abierta sigue sumando--- y recibe el aviso.
             if (
                 recon.status == "OPEN"
                 and local_now >= planned_end + exit_tol
+                and recon.worked_minutes >= recon.expected_minutes
                 and (already := _times_due(person, day, PunchReminder.Kind.CLOCK_OUT, now))
                 is not None
             ):
                 due.append(DueReminder(person, day, PunchReminder.Kind.CLOCK_OUT, already))
 
     return due
+
+
+def _days_off(company, people, now) -> dict:
+    """Lo que hoy y ayer libra a cada uno de fichar la entrada, de una vez.
+
+    `{persona: {día: None | [(desde, hasta), ...]}}`: `None` es el día entero
+    (festivo de su centro, o ausencia aprobada de día entero); una lista, los
+    tramos de permisos por horas aprobados.
+    """
+    from apps.absences.models import STOPS_THE_WHOLE_DAY, Absence, AbsenceStatus
+    from apps.tenants.holidays import holidays_by_workplace, holidays_for
+    from apps.users.workplace_history import workplaces_by_person
+
+    people = list(people)
+    if not people:
+        return {}
+    today = now.astimezone(company.tzinfo).date()
+    # Un día de margen a cada lado: en Canarias o pasada la medianoche, el hoy de
+    # la persona puede no ser el de la empresa.
+    first, last = today - timedelta(days=2), today + timedelta(days=1)
+    off: dict = {}
+
+    by_workplace = holidays_by_workplace(first, last)
+    by_person = workplaces_by_person(people, first, last)
+    for person in people:
+        for day in holidays_for(person, first, last, by_workplace, by_person):
+            off.setdefault(person.pk, {})[day] = None
+
+    approved = Absence.objects.filter(
+        tenant=company,
+        employee__in=people,
+        status=AbsenceStatus.APPROVED,
+        start_date__lte=last,
+        end_date__gte=first,
+    )
+    for absence in approved.filter(STOPS_THE_WHOLE_DAY):
+        day = max(absence.start_date, first)
+        while day <= min(absence.end_date, last):
+            off.setdefault(absence.employee_id, {})[day] = None
+            day += timedelta(days=1)
+    for absence in approved.filter(start_time__isnull=False, end_time__isnull=False):
+        day = max(absence.start_date, first)
+        while day <= min(absence.end_date, last):
+            dias = off.setdefault(absence.employee_id, {})
+            if day not in dias or dias[day] is not None:
+                dias.setdefault(day, []).append((absence.start_time, absence.end_time))
+            day += timedelta(days=1)
+    return off
+
+
+def _off_now(off, person, day, local_now) -> bool:
+    """Si ahora mismo no se le espera: día libre, o dentro de un permiso por horas."""
+    if day not in off.get(person.pk, {}):
+        return False
+    ranges = off[person.pk][day]
+    if ranges is None:
+        return True
+    return any(low <= local_now.time() < high for low, high in ranges)
 
 
 def missed_shift_notices_due(company, now=None) -> list[DueReminder]:

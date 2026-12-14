@@ -5809,3 +5809,6 @@ msgid ""
 msgstr ""
 "Si no es fa res, la teva empresa haurà de decidir sobre aquell dia, i pot\n"
 "anotar-lo com a falta sense justificar."
+
+msgid "Somebody has just recorded that shift. Reload the list."
+msgstr "Algú acaba d'anotar aquest torn. Torna a carregar la llista."

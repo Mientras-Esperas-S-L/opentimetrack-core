@@ -1315,5 +1315,6 @@
   "termina al día siguiente": "acaba l'endemà",
   "Sin fichar": "Sense fitxar",
   "Un turno terminó sin ningún fichaje": "Un torn va acabar sense cap fitxatge",
-  "{{cuantos}} turnos terminaron sin ningún fichaje": "{{cuantos}} torns van acabar sense cap fitxatge"
+  "{{cuantos}} turnos terminaron sin ningún fichaje": "{{cuantos}} torns van acabar sense cap fitxatge",
+  "Ese día ya tiene fichajes o una ausencia aprobada. Si la falta ya no es verdad, deshazla.": "Aquell dia ja té fitxatges o una absència aprovada. Si la falta ja no és certa, desfés-la."
 }

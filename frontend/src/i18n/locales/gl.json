@@ -1315,5 +1315,6 @@
   "termina al día siguiente": "remata ao día seguinte",
   "Sin fichar": "Sen fichar",
   "Un turno terminó sin ningún fichaje": "Unha quenda rematou sen ningunha fichaxe",
-  "{{cuantos}} turnos terminaron sin ningún fichaje": "{{cuantos}} quendas remataron sen ningunha fichaxe"
+  "{{cuantos}} turnos terminaron sin ningún fichaje": "{{cuantos}} quendas remataron sen ningunha fichaxe",
+  "Ese día ya tiene fichajes o una ausencia aprobada. Si la falta ya no es verdad, deshazla.": "Ese día xa ten fichaxes ou unha ausencia aprobada. Se a falta xa non é certa, desfaina."
 }

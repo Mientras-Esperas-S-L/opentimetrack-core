@@ -248,3 +248,272 @@ def test_el_aviso_no_registra_nada(company, people):
 
     with tenant_context(company.id):
         assert len(pending_missed_shifts(company=company)) == 1
+
+
+# =============================================== casos raros (bucle, vuelta 3)
+
+
+@freeze_time(MIERCOLES_POR_LA_MANANA)
+def test_en_catalan_para_quien_lo_tiene_puesto(company, people):
+    worker = people["worker"]
+    with tenant_context(company.id):
+        worker.locale = "ca"
+        worker.save(update_fields=["locale"])
+    turno(company, worker)
+    mandar(company)
+    correo = mail.outbox[0]
+    assert correo.subject == "El teu torn del 01/12/2026 no té fitxatges"
+    assert "La meva jornada" in correo.body
+
+
+@freeze_time(MIERCOLES_POR_LA_MANANA)
+def test_sin_correo_va_solo_al_movil_y_no_revienta(company, people):
+    from unittest import mock
+
+    worker = people["worker"]
+    with tenant_context(company.id):
+        type(worker).objects.filter(pk=worker.pk).update(email="")
+    turno(company, worker)
+    with mock.patch("apps.notifications.push.send_push") as push:
+        assert mandar(company) == 1
+    assert mail.outbox == []
+    assert push.call_count == 1
+    assert push.call_args.kwargs["personal"] is True
+    assert push.call_args.kwargs["url"] == "/mi-jornada"
+
+
+@freeze_time(MIERCOLES_POR_LA_MANANA)
+def test_si_falla_el_envio_no_se_reintenta_cada_cinco_minutos(company, people):
+    """Que el servidor de correo caiga no debe convertir el aviso único en uno por
+    vuelta: queda anotado como enviado igual que los otros recordatorios."""
+    from unittest import mock
+
+    turno(company, people["worker"])
+    with mock.patch("apps.notifications.push.send_push", side_effect=RuntimeError("caído")):
+        mandar(company)
+    with freeze_time("2026-12-02 07:05:00"):
+        assert avisos(company) == []
+
+
+@freeze_time(MIERCOLES_POR_LA_MANANA)
+def test_quien_ya_no_esta_activo_no_lo_recibe(company, people):
+    worker = people["worker"]
+    turno(company, worker)
+    with tenant_context(company.id):
+        worker.is_active = False
+        worker.save(update_fields=["is_active"])
+    assert avisos(company) == []
+
+
+@freeze_time(MIERCOLES_POR_LA_MANANA)
+def test_la_asesoria_no_recibe_avisos_aunque_tenga_turno(company, people):
+    with tenant_context(company.id):
+        asesora = User.objects.create_user(
+            email="ase@example.com", password=PASSWORD, tenant=company, role=Role.ADVISOR
+        )
+    turno(company, asesora)
+    assert [a.employee for a in avisos(company)] == []
+
+
+def test_en_canarias_la_ventana_de_descanso_es_la_suya(company, people):
+    """A las 07:30 de Madrid son las 06:30 en Canarias: todavía descansa."""
+    from apps.users.models import Workplace
+
+    worker = people["worker"]
+    with tenant_context(company.id):
+        canarias = Workplace.objects.create(
+            tenant=company, name="Las Palmas", time_zone="Atlantic/Canary"
+        )
+        worker.workplace = canarias
+        worker.save(update_fields=["workplace"])
+    turno(company, worker)
+    with freeze_time("2026-12-02 06:30:00"):
+        assert avisos(company) == []
+    with freeze_time("2026-12-02 07:30:00"):
+        assert len(avisos(company)) == 1
+
+
+def test_el_recordatorio_de_entrada_del_dia_y_el_aviso_del_siguiente_conviven(company, people):
+    """El martes se le recordó fichar la entrada; el miércoles, el aviso del turno.
+    Uno no tapa al otro: son tipos distintos con su propia fila."""
+    worker = people["worker"]
+    turno(company, worker)
+    with freeze_time("2026-12-01 08:20:00"):  # 09:20 en Madrid, sin entrada
+        mandar(company)
+    entrada = len(mail.outbox)
+    assert entrada >= 1
+    with freeze_time(MIERCOLES_POR_LA_MANANA):
+        mandar(company)
+    assert len(mail.outbox) == entrada + 1
+    assert mail.outbox[-1].subject == "Tu turno del 01/12/2026 no tiene fichajes"
+
+
+@freeze_time(MIERCOLES_POR_LA_MANANA)
+def test_dos_turnos_sin_fichar_dos_avisos_y_cada_uno_una_vez(company, people):
+    worker = people["worker"]
+    turno(company, worker, day=MARTES)
+    turno(company, worker, day=date(2026, 11, 30))
+    assert mandar(company) == 2
+    assert sorted(m.subject for m in mail.outbox) == [
+        "Tu turno del 01/12/2026 no tiene fichajes",
+        "Tu turno del 30/11/2026 no tiene fichajes",
+    ]
+    assert mandar(company) == 0
+
+
+def test_cada_empresa_lo_suyo(company, people):
+    """Dos empresas: el aviso de una no sale con la otra ni con su fecha de activación."""
+    otra = Tenant.objects.create(name="Other Ltd", tax_id="B22222222", time_zone="Europe/Madrid")
+    # La otra lo activó hoy: su turno de ayer no se avisa.
+    otra.missed_shifts_since = datetime(2026, 12, 2, 6, 0, tzinfo=UTC)
+    otra.save(update_fields=["missed_shifts_since"])
+    with tenant_context(otra.id):
+        pepe = User.objects.create_user(email="pepe@example.com", password=PASSWORD, tenant=otra)
+    turno(otra, pepe)
+    turno(company, people["worker"])
+    with freeze_time(MIERCOLES_POR_LA_MANANA):
+        assert [a.employee for a in avisos(company)] == [people["worker"]]
+        assert avisos(otra) == []
+
+
+# ================ el recordatorio de entrada, con horario fijo (bucle, vuelta 4)
+#
+# Un horario fijo se pinta para todo el año: hay turno en Navidad y en las
+# vacaciones. El recordatorio de entrada no miraba ni festivos ni ausencias, y
+# avisaba de fichar a quien estaba de vacaciones.
+
+#: Martes a las 09:20 de Madrid: el turno de 09:00 empezó y no hay entrada.
+MARTES_EMPEZADO = "2026-12-01 08:20:00"
+
+
+def entradas(company):
+    from apps.punches.reminders import reminders_due
+
+    with tenant_context(company.id):
+        return [r for r in reminders_due(company) if r.kind == PunchReminder.Kind.CLOCK_IN]
+
+
+@freeze_time(MARTES_EMPEZADO)
+def test_sin_nada_se_recuerda_fichar_la_entrada(company, people):
+    turno(company, people["worker"])
+    assert [r.employee for r in entradas(company)] == [people["worker"]]
+
+
+@freeze_time(MARTES_EMPEZADO)
+def test_en_festivo_no_se_recuerda_fichar(company, people):
+    from apps.tenants.holidays import PublicHoliday
+
+    turno(company, people["worker"])
+    with tenant_context(company.id):
+        PublicHoliday.objects.create(tenant=company, day=MARTES, name="Fiesta")
+    assert entradas(company) == []
+
+
+@freeze_time(MARTES_EMPEZADO)
+def test_de_vacaciones_no_se_recuerda_fichar(company, people):
+    turno(company, people["worker"])
+    with tenant_context(company.id):
+        Absence.objects.create(
+            tenant=company,
+            employee=people["worker"],
+            status=AbsenceStatus.APPROVED,
+            start_date=date(2026, 11, 30),
+            end_date=date(2026, 12, 4),
+        )
+    assert entradas(company) == []
+
+
+@freeze_time(MARTES_EMPEZADO)
+def test_con_las_vacaciones_solo_pedidas_si_se_recuerda(company, people):
+    turno(company, people["worker"])
+    with tenant_context(company.id):
+        Absence.objects.create(
+            tenant=company,
+            employee=people["worker"],
+            status=AbsenceStatus.PENDING,
+            start_date=MARTES,
+            end_date=MARTES,
+        )
+    assert len(entradas(company)) == 1
+
+
+def test_durante_un_permiso_por_horas_no_y_al_acabar_si(company, people):
+    from datetime import time
+
+    turno(company, people["worker"])
+    with tenant_context(company.id):
+        Absence.objects.create(
+            tenant=company,
+            employee=people["worker"],
+            status=AbsenceStatus.APPROVED,
+            start_date=MARTES,
+            end_date=MARTES,
+            start_time=time(9, 0),
+            end_time=time(11, 0),
+        )
+    with freeze_time(MARTES_EMPEZADO):  # 09:20, en el médico
+        assert entradas(company) == []
+    with freeze_time("2026-12-01 10:30:00"):  # 11:30, ya tendría que estar
+        assert len(entradas(company)) == 1
+
+
+@freeze_time(MARTES_EMPEZADO)
+def test_el_festivo_local_de_otro_centro_no_lo_libra(company, people):
+    from apps.tenants.holidays import PublicHoliday
+    from apps.users.models import Workplace
+
+    turno(company, people["worker"])
+    with tenant_context(company.id):
+        otro = Workplace.objects.create(tenant=company, name="Otro")
+        PublicHoliday.objects.create(tenant=company, day=MARTES, name="Local", workplace=otro)
+    assert len(entradas(company)) == 1
+
+
+# ======================= el recordatorio de salida, con horario flexible
+#
+# Turno de 09:00 a 17:00 (Madrid). Quien entra tarde y sigue trabajando no
+# recibe el aviso de cerrar la jornada hasta que lleva sus ocho horas.
+
+
+def salidas(company):
+    from apps.punches.reminders import reminders_due
+
+    with tenant_context(company.id):
+        return [r for r in reminders_due(company) if r.kind == PunchReminder.Kind.CLOCK_OUT]
+
+
+def entrada_a(company, person, hora_utc):
+    with tenant_context(company.id):
+        Punch.objects.create(
+            tenant=company,
+            employee=person,
+            punch_type=PunchType.IN,
+            timestamp=datetime(2026, 12, 1, *hora_utc, tzinfo=UTC),
+        )
+
+
+def test_quien_entro_a_su_hora_recibe_el_aviso_de_salida_al_acabar(company, people):
+    turno(company, people["worker"])
+    entrada_a(company, people["worker"], (8, 0))  # 09:00
+    with freeze_time("2026-12-01 15:55:00"):  # 16:55
+        assert salidas(company) == []
+    with freeze_time("2026-12-01 16:05:00"):  # 17:05
+        assert len(salidas(company)) == 1
+
+
+def test_quien_entro_tarde_no_recibe_el_aviso_hasta_cumplir_sus_horas(company, people):
+    turno(company, people["worker"])
+    entrada_a(company, people["worker"], (9, 30))  # 10:30
+    with freeze_time("2026-12-01 16:05:00"):  # 17:05, lleva 6 h 35 min
+        assert salidas(company) == []
+    with freeze_time("2026-12-01 17:35:00"):  # 18:35, ya lleva más de ocho
+        assert len(salidas(company)) == 1
+
+
+def test_quien_se_fue_sin_fichar_recibe_el_aviso_igual(company, people):
+    """Entró a las 9, se fue a las 14 sin fichar: la jornada abierta sigue
+    sumando y a las 17:00 ya son ocho horas."""
+    turno(company, people["worker"])
+    entrada_a(company, people["worker"], (8, 0))
+    with freeze_time("2026-12-01 16:05:00"):
+        assert len(salidas(company)) == 1
