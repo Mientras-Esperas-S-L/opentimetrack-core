@@ -20,7 +20,7 @@ from apps.absences.models import Absence, AbsenceStatus
 from apps.common.models import tenant_context
 from apps.punches.corrections import CorrectionKind, request_correction
 from apps.punches.missed import mark_unjustified
-from apps.punches.models import Punch, PunchReminder, PunchType
+from apps.punches.models import Punch, PunchInterval, PunchReminder, PunchType
 from apps.punches.reminders import missed_shift_notices_due, send_reminders
 from apps.shifts.models import Shift
 from apps.tenants.models import Tenant
@@ -517,3 +517,85 @@ def test_quien_se_fue_sin_fichar_recibe_el_aviso_igual(company, people):
     entrada_a(company, people["worker"], (8, 0))
     with freeze_time("2026-12-01 16:05:00"):
         assert len(salidas(company)) == 1
+
+
+# ============================ vuelta 6: los ajustes de una empresa flexible
+
+
+def _margen_de_entrada(company, minutos):
+    from apps.tenants.rules import WorkingTimeRules
+
+    with tenant_context(company.id):
+        reglas = WorkingTimeRules.for_company(company)
+        reglas.entry_tolerance_minutes = minutos
+        reglas.save()
+
+
+def test_con_dos_horas_de_margen_la_entrada_se_recuerda_a_las_once(company, people):
+    _margen_de_entrada(company, 120)
+    turno(company, people["worker"])  # 09:00
+    with freeze_time("2026-12-01 09:30:00"):  # 10:30
+        assert entradas(company) == []
+    with freeze_time("2026-12-01 10:05:00"):  # 11:05
+        assert len(entradas(company)) == 1
+
+
+def test_en_la_pausa_no_se_pide_cerrar_la_jornada(company, people):
+    """Entró a las 9 y está en la pausa a las 17:05: no le faltan horas, pero la
+    pausa no cuenta como trabajo. Hasta que no las cumple no se le molesta."""
+    turno(company, people["worker"])
+    entrada_a(company, people["worker"], (8, 0))
+    with tenant_context(company.id):
+        Punch.objects.create(
+            tenant=company,
+            employee=people["worker"],
+            punch_type=PunchType.IN,
+            interval=PunchInterval.BREAK,
+            timestamp=datetime(2026, 12, 1, 12, 0, tzinfo=UTC),
+        )
+    with freeze_time("2026-12-01 16:05:00"):
+        assert salidas(company) == []
+
+
+def test_la_jornada_partida_cuenta_las_horas_sin_la_pausa(company, people):
+    """Turno 09-13 y 16-20 (ocho horas). Entra a las 9, sale a comer a las 13 y
+    vuelve a las 16: a las 20:05 ya lleva sus ocho y sigue abierta."""
+    turno(
+        company,
+        people["worker"],
+        start="09:00",
+        end="13:00",
+    )
+    with tenant_context(company.id):
+        from apps.shifts.models import Shift
+
+        Shift.objects.filter(employee=people["worker"]).update(
+            segments=[{"start": "09:00", "end": "13:00"}, {"start": "16:00", "end": "20:00"}]
+        )
+        for tipo, hora in (
+            (PunchType.IN, 8),
+            (PunchType.OUT, 12),
+            (PunchType.IN, 15),
+        ):
+            Punch.objects.create(
+                tenant=company,
+                employee=people["worker"],
+                punch_type=tipo,
+                timestamp=datetime(2026, 12, 1, hora, 0, tzinfo=UTC),
+            )
+    with freeze_time("2026-12-01 18:30:00"):  # 19:30, lleva 7 h 30
+        assert salidas(company) == []
+    with freeze_time("2026-12-01 19:05:00"):  # 20:05
+        assert len(salidas(company)) == 1
+
+
+@freeze_time(MIERCOLES_POR_LA_MANANA)
+def test_el_aviso_del_dia_siguiente_en_gallego(company, people):
+    worker = people["worker"]
+    with tenant_context(company.id):
+        worker.locale = "gl"
+        worker.save(update_fields=["locale"])
+    turno(company, worker)
+    mandar(company)
+    assert mail.outbox[0].subject == "A túa quenda do 01/12/2026 non ten fichaxes"
+    assert "A miña xornada" in mail.outbox[0].body

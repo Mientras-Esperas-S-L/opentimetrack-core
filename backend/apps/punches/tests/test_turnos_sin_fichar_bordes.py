@@ -525,3 +525,60 @@ def test_la_api_no_revienta_con_datos_malos(company, cuerpo):
         assert respuesta.status_code in (201, 200, 400), respuesta.content
     else:
         assert 400 <= respuesta.status_code < 500, respuesta.content
+
+
+# ================================================================ vuelta 5
+
+
+def test_el_turno_de_noche_que_cruza_la_activacion_cuenta(company):
+    """Activado a las 23:00 en mitad de un turno de 22:00 a 06:00: termina
+    después, así que es de después de la activación y sale."""
+    ana = persona(company, "Ana")
+    turno(company, ana, segments=[{"start": "22:00", "end": "06:00"}])
+    company.missed_shifts_since = datetime(2026, 12, 1, 22, 0, tzinfo=UTC)  # 23:00
+    company.save(update_fields=["missed_shifts_since"])
+    with freeze_time("2026-12-02 12:00:00"):
+        assert [f["day"] for f in pendientes(company)] == ["2026-12-01"]
+
+
+@freeze_time("2026-12-02 12:00:00")
+def test_un_fichaje_anulado_despues_devuelve_la_falta_a_su_sitio(company):
+    """La falta se señaló porque apareció un fichaje; si ese fichaje se anula,
+    vuelve a cuadrar."""
+    dire = persona(company, "Dire", Role.ADMIN)
+    ana = persona(company, "Ana")
+    turno(company, ana)
+    with tenant_context(company.id):
+        mark_unjustified(
+            employee=ana, company=company, day=MARTES, decided_by=dire, note="No vino."
+        )
+    entrada = fichaje(company, ana, datetime(2026, 12, 1, 8, 0, tzinfo=UTC))
+    with tenant_context(company.id):
+        assert unjustified_missed_shifts(company=company)[0]["still_missed"] is False
+        Punch.objects.filter(pk=entrada.pk).update(is_active=False)
+        assert unjustified_missed_shifts(company=company)[0]["still_missed"] is True
+
+
+@freeze_time("2026-12-02 12:00:00")
+def test_el_resumen_y_la_cola_cuentan_lo_mismo(company):
+    """El número del Resumen y las tarjetas de la cola salen del mismo cálculo."""
+    dire = persona(company, "Dire", Role.ADMIN)
+    for nombre in ("Ana", "Bea", "Carla"):
+        turno(company, persona(company, nombre))
+    cliente = APIClient()
+    cliente.force_authenticate(user=dire)
+    cola = cliente.get("/api/missed-shifts/").json()["pending"]
+    resumen = cliente.get("/api/overview/").json()
+    assert resumen["awaiting_decision"]["missed_shifts"] == len(cola) == 3
+
+
+@freeze_time("2026-12-02 12:00:00")
+def test_deshacer_y_volver_a_anotar(company):
+    dire = persona(company, "Dire", Role.ADMIN)
+    ana = persona(company, "Ana")
+    turno(company, ana)
+    with tenant_context(company.id):
+        mark_unjustified(employee=ana, company=company, day=MARTES, decided_by=dire, note="Uno.")
+        undo_unjustified(employee=ana, company=company, day=MARTES, undone_by=dire)
+        mark_unjustified(employee=ana, company=company, day=MARTES, decided_by=dire, note="Dos.")
+        assert [d.note for d in MissedShiftDecision.objects.filter(employee=ana)] == ["Dos."]
