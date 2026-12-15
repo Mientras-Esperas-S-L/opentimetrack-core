@@ -15,6 +15,16 @@ Two nudges, both keyed off the reconciliation between roster and record:
   prompt the real exit --- which captures overtime --- rather than to suggest
   auto-closing at the planned time, which would erase it.
 
+And one note, the day after:
+
+- **Missed shift.** A shift ended with no clock events at all, and nothing
+  covers it or is on its way to. The morning after, once, the person is told,
+  so that they can ask for the correction or the absence themselves before
+  somebody has to decide it for them. Same calculation as the "Sin fichar" queue
+  (`apps.punches.missed`), so it never speaks about a shift the queue does not
+  list: nothing before the company's `missed_shifts_since`, nothing already
+  resolved or in progress.
+
 Ran every few minutes by cron or celery-beat. `PunchReminder` is what stops it
 sending the same nudge on every tick until the person finally clocks.
 
@@ -49,6 +59,14 @@ class DueReminder:
     kind: str  # PunchReminder.Kind
     # Cuántas veces se ha mandado ya: 0 es el primero, que también va por correo.
     already: int = 0
+    # El turno, para el aviso del día siguiente: la fila de `pending_missed_shifts`.
+    shift: dict | None = None
+
+
+#: Hasta cuántos días atrás se avisa de un turno sin fichar. Es un aviso para el
+#: día siguiente: si el trabajo estuvo parado o la persona tenía los avisos
+#: apagados, no se le manda de golpe lo de la semana pasada.
+MISSED_NOTICE_DAYS = 3
 
 
 def reminders_due(company, now=None) -> list[DueReminder]:
@@ -72,6 +90,8 @@ def reminders_due(company, now=None) -> list[DueReminder]:
     people = User.objects.workforce().filter(
         tenant=company, is_active=True, wants_punch_reminders=True
     )
+
+    off = _days_off(company, people, now)
 
     due: list[DueReminder] = []
     for person in people:
@@ -99,8 +119,12 @@ def reminders_due(company, now=None) -> list[DueReminder]:
             # Missing entry: only for today, and only inside the shift. Nagging
             # about a shift that already ended helps nobody --- that is a
             # no-show for a manager to see, not a reminder for the worker.
+            # Ni en festivo ni de vacaciones: un horario fijo pintado para todo
+            # el año tiene turno el día de Navidad, y quien no viene ese día no
+            # se ha olvidado de nada. Tampoco mientras dura un permiso por horas.
             if (
                 day == today
+                and not _off_now(off, person, day, local_now)
                 and recon.status == "MISSING"
                 and planned_start + entry_tol <= local_now <= planned_end
                 and (already := _times_due(person, day, PunchReminder.Kind.CLOCK_IN, now))
@@ -109,14 +133,129 @@ def reminders_due(company, now=None) -> list[DueReminder]:
                 due.append(DueReminder(person, day, PunchReminder.Kind.CLOCK_IN, already))
 
             # Open day: the shift's end has passed and they are still clocked in.
+            # Y ya llevan sus horas: con horario flexible, quien entró a las 9:30
+            # en un turno de 8:00 a 16:00 sigue trabajando a las 16:00, y
+            # pedirle que cierre la jornada le haría fichar una salida falsa. El
+            # margen de salida no sirve para esto: es el mismo que decide desde
+            # cuándo cuenta una hora extra. Quien se fue sin fichar llega a sus
+            # horas igual ---la jornada abierta sigue sumando--- y recibe el aviso.
             if (
                 recon.status == "OPEN"
                 and local_now >= planned_end + exit_tol
+                and recon.worked_minutes >= recon.expected_minutes
                 and (already := _times_due(person, day, PunchReminder.Kind.CLOCK_OUT, now))
                 is not None
             ):
                 due.append(DueReminder(person, day, PunchReminder.Kind.CLOCK_OUT, already))
 
+    return due
+
+
+def _days_off(company, people, now) -> dict:
+    """Lo que hoy y ayer libra a cada uno de fichar la entrada, de una vez.
+
+    `{persona: {día: None | [(desde, hasta), ...]}}`: `None` es el día entero
+    (festivo de su centro, o ausencia aprobada de día entero); una lista, los
+    tramos de permisos por horas aprobados.
+    """
+    from apps.absences.models import STOPS_THE_WHOLE_DAY, Absence, AbsenceStatus
+    from apps.tenants.holidays import holidays_by_workplace, holidays_for
+    from apps.users.workplace_history import workplaces_by_person
+
+    people = list(people)
+    if not people:
+        return {}
+    today = now.astimezone(company.tzinfo).date()
+    # Un día de margen a cada lado: en Canarias o pasada la medianoche, el hoy de
+    # la persona puede no ser el de la empresa.
+    first, last = today - timedelta(days=2), today + timedelta(days=1)
+    off: dict = {}
+
+    by_workplace = holidays_by_workplace(first, last)
+    by_person = workplaces_by_person(people, first, last)
+    for person in people:
+        for day in holidays_for(person, first, last, by_workplace, by_person):
+            off.setdefault(person.pk, {})[day] = None
+
+    approved = Absence.objects.filter(
+        tenant=company,
+        employee__in=people,
+        status=AbsenceStatus.APPROVED,
+        start_date__lte=last,
+        end_date__gte=first,
+    )
+    for absence in approved.filter(STOPS_THE_WHOLE_DAY):
+        day = max(absence.start_date, first)
+        while day <= min(absence.end_date, last):
+            off.setdefault(absence.employee_id, {})[day] = None
+            day += timedelta(days=1)
+    for absence in approved.filter(start_time__isnull=False, end_time__isnull=False):
+        day = max(absence.start_date, first)
+        while day <= min(absence.end_date, last):
+            dias = off.setdefault(absence.employee_id, {})
+            if day not in dias or dias[day] is not None:
+                dias.setdefault(day, []).append((absence.start_time, absence.end_time))
+            day += timedelta(days=1)
+    return off
+
+
+def _off_now(off, person, day, local_now) -> bool:
+    """Si ahora mismo no se le espera: día libre, o dentro de un permiso por horas."""
+    if day not in off.get(person.pk, {}):
+        return False
+    ranges = off[person.pk][day]
+    if ranges is None:
+        return True
+    return any(low <= local_now.time() < high for low, high in ranges)
+
+
+def missed_shift_notices_due(company, now=None) -> list[DueReminder]:
+    """A quién avisar ahora de que ayer tenía turno y no fichó nada.
+
+    - Los mismos turnos que lista la cola «Sin fichar»: terminados, sin un solo
+      fichaje, sin ausencia ni festivo ni nada en trámite, y después de que la
+      empresa lo activara. Si alguien ya lo resolvió o lo está resolviendo, no
+      sale ahí y no se avisa.
+    - Al día siguiente, en la hora de la persona: nunca el mismo día del turno.
+    - Con sus preferencias: quien apagó los recordatorios no lo recibe, y en la
+      ventana de descanso no se manda nada. Se manda al acabar la ventana.
+    - Una sola vez por turno: si ya hay `PunchReminder` de ese tipo, no se repite.
+    """
+    from apps.punches.missed import pending_missed_shifts
+    from apps.tenants.rules import WorkingTimeRules
+    from apps.users.models import User
+
+    now = now or timezone.now()
+    rules = WorkingTimeRules.for_company(company)
+    people = User.objects.workforce().filter(
+        tenant=company, is_active=True, wants_punch_reminders=True
+    )
+    first = now.astimezone(company.tzinfo).date() - timedelta(days=MISSED_NOTICE_DAYS)
+    rows = pending_missed_shifts(company=company, scope=people, first=first, now=now)
+    if not rows:
+        return []
+
+    already = set(
+        PunchReminder.objects.filter(
+            tenant=company, kind=PunchReminder.Kind.MISSED, day__gte=first
+        ).values_list("employee_id", "day")
+    )
+    by_id = {
+        str(person.id): person for person in people.filter(id__in={r["employee"] for r in rows})
+    }
+
+    due = []
+    for row in rows:
+        person = by_id.get(row["employee"])
+        if person is None:
+            continue
+        day = date.fromisoformat(row["day"])
+        local_now = now.astimezone(person.tzinfo)
+        if local_now.date() <= day or _asleep(local_now.time(), rules):
+            continue
+        if (person.id, day) in already:
+            continue
+        due.append(DueReminder(person, day, PunchReminder.Kind.MISSED, 0, row))
     return due
 
 
@@ -161,7 +300,7 @@ def send_reminders(company, now=None) -> int:
     """
     now = now or timezone.now()
     sent = 0
-    for item in reminders_due(company, now):
+    for item in [*reminders_due(company, now), *missed_shift_notices_due(company, now)]:
         if item.already == 0:
             _, created = PunchReminder.objects.get_or_create(
                 tenant=company,
@@ -209,6 +348,9 @@ def _deliver(item) -> None:
     # English to a Spanish worker just because it was cron that sent it. Subject
     # and body are both translated, so both go inside the override.
     language = person.locale or person.tenant.language
+    if item.kind == PunchReminder.Kind.MISSED:
+        _deliver_missed(item, language)
+        return
     clock_in = item.kind == PunchReminder.Kind.CLOCK_IN
     try:
         with translation.override(language):
@@ -251,3 +393,54 @@ def _deliver(item) -> None:
             )
     except Exception:
         log.exception("Could not send punch reminder to %s", person.pk)
+
+
+def _deliver_missed(item, language) -> None:
+    """El aviso del día siguiente: tu turno no tiene fichajes, y qué hacer.
+
+    Sin urgencia ---no hay nada que hacer en el minuto--- y como aviso personal,
+    porque dice qué día tenía turno. Correo y móvil, una vez.
+    """
+    import logging
+
+    from django.template.loader import render_to_string
+    from django.utils import translation
+    from django.utils.translation import gettext as _
+
+    from apps.common.mail import send_without_failing
+    from apps.notifications.push import send_push
+
+    log = logging.getLogger(__name__)
+    person = item.employee
+    day = item.day.strftime("%d/%m/%Y")
+    hours = ", ".join(f"{s['start']}-{s['end']}" for s in (item.shift or {}).get("segments", []))
+    try:
+        with translation.override(language or None):
+            subject = _("Your shift of %(day)s has no clock events") % {"day": day}
+            push_body = _(
+                "If you worked, ask for a correction with the real times. If you did not, "
+                "ask for the absence."
+            )
+            body = render_to_string(
+                "emails/missed_shift_notice.txt",
+                {
+                    "first_name": person.first_name,
+                    "company": person.tenant.name,
+                    "day": day,
+                    "hours": hours,
+                },
+            )
+        send_push(
+            person,
+            title=subject,
+            body=push_body,
+            url="/mi-jornada",
+            tag=f"punch-{item.kind}-{item.day.isoformat()}",
+            personal=True,
+        )
+        if person.email:
+            send_without_failing(
+                subject=subject, message=body, to=person.email, what="a missed shift notice"
+            )
+    except Exception:
+        log.exception("Could not send the missed shift notice to %s", person.pk)

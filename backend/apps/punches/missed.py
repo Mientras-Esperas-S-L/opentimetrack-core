@@ -25,8 +25,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from django.db import transaction
-from django.db.models import Q
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -71,7 +70,8 @@ def pending_missed_shifts(*, company, scope=None, first=None, last=None, now=Non
     - La persona estaba contratada ese día. Quien se dio de baja en la empresa o
       está fuera de temporada no sale.
     - No es festivo en su centro.
-    - No tiene una ausencia aprobada que le pare el día entero.
+    - No tiene una ausencia aprobada que le pare el día entero, ni permisos por
+      horas aprobados que cubran todo el turno.
     - No hay nada en trámite: ni una ausencia pendiente ese día, ni una propuesta
       de añadir un fichaje esperando a alguien.
     - No está ya anotado como falta sin justificar.
@@ -79,13 +79,10 @@ def pending_missed_shifts(*, company, scope=None, first=None, last=None, now=Non
     Un turno reasignado no necesita regla: al reasignarlo pasa a la otra persona,
     y quien lo tenía ya no tiene turno ese día.
     """
-    from apps.absences.models import STOPS_THE_WHOLE_DAY, Absence, AbsenceStatus
+    from apps.absences.models import Absence, AbsenceStatus
     from apps.punches.corrections import CorrectionKind, CorrectionStatus, PunchCorrection
-    from apps.punches.workday import assign_workdays
     from apps.shifts.models import Shift
-    from apps.tenants.holidays import holidays_by_workplace, holidays_for
     from apps.tenants.rules import WorkingTimeRules
-    from apps.users.workplace_history import workplaces_by_person
 
     now = now or timezone.now()
     window_first, window_last = missed_window(company, now)
@@ -128,46 +125,16 @@ def pending_missed_shifts(*, company, scope=None, first=None, last=None, now=Non
         ).values_list("employee_id", "day")
     )
 
-    # Ausencias: las aprobadas que paran el día entero lo justifican; las
-    # pendientes, de cualquier tipo, ya están en su cola.
-    covered: set = set()
-    absences = Absence.objects.filter(
-        tenant=company,
-        employee_id__in=people,
-        start_date__lte=last_day,
-        end_date__gte=first_day,
-    ).filter(
-        (STOPS_THE_WHOLE_DAY & Q(status=AbsenceStatus.APPROVED)) | Q(status=AbsenceStatus.PENDING)
+    justified = _justified(company, candidates, rules)
+
+    # Las ausencias pendientes, de cualquier tipo, ya están en su cola.
+    covered = _absence_days(
+        Absence.objects.filter(
+            tenant=company, employee_id__in=people, status=AbsenceStatus.PENDING
+        ),
+        first_day,
+        last_day,
     )
-    for absence in absences:
-        day = max(absence.start_date, first_day)
-        while day <= min(absence.end_date, last_day):
-            covered.add((absence.employee_id, day))
-            day += timedelta(days=1)
-
-    # Festivos del centro de cada uno, cada día. Todo de una vez.
-    by_workplace = holidays_by_workplace(first_day, last_day)
-    by_person = workplaces_by_person(list(people.values()), first_day, last_day)
-    holidays = {
-        pk: holidays_for(person, first_day, last_day, by_workplace, by_person)
-        for pk, person in people.items()
-    }
-
-    # Los fichajes, repartidos por jornada. Con un día de margen a cada lado,
-    # porque la jornada de la víspera puede meterse en el primero.
-    punches = Punch.objects.filter(
-        employee_id__in=people,
-        is_active=True,
-        timestamp__date__gte=first_day - timedelta(days=1),
-        timestamp__date__lte=last_day + timedelta(days=2),
-    ).order_by("timestamp")
-    per_person: dict[int, list] = {}
-    for punch in punches:
-        per_person.setdefault(punch.employee_id, []).append(punch)
-    worked: set = set()
-    for employee_id, theirs in per_person.items():
-        days = assign_workdays(theirs, people[employee_id], max_open_hours=rules.max_open_hours)
-        worked.update((employee_id, day) for day in days.values())
 
     # Propuestas de añadir un fichaje que esperan a alguien.
     proposals: dict[int, list] = {}
@@ -183,9 +150,7 @@ def pending_missed_shifts(*, company, scope=None, first=None, last=None, now=Non
     rows = []
     for shift in candidates:
         key = (shift.employee_id, shift.day)
-        if key in worked or key in covered or key in decided:
-            continue
-        if shift.day in holidays.get(shift.employee_id, ()):
+        if key in justified or key in covered or key in decided:
             continue
         zone = shift.employee.tzinfo
         starts = shift.starts_at.replace(tzinfo=zone)
@@ -197,6 +162,120 @@ def pending_missed_shifts(*, company, scope=None, first=None, last=None, now=Non
             continue
         rows.append(_row(shift, starts, ends))
     return rows
+
+
+def _justified(company, shifts, rules) -> set:
+    """De esos turnos, los pares (persona, día) que no son una falta.
+
+    Lo que lo justifica, ya resuelto y no en trámite:
+
+    - algún fichaje en su jornada;
+    - festivo en el centro en que estaba ese día;
+    - una ausencia aprobada que para el día entero;
+    - permisos por horas aprobados que, juntos, cubren todos los tramos del turno.
+      Uno que cubre solo una parte no: esa parte se fue, pero el resto faltaba.
+
+    Lo usan la cola y la lista de faltas anotadas, para que las dos respondan lo
+    mismo a la misma pregunta.
+    """
+    from apps.absences.models import STOPS_THE_WHOLE_DAY, Absence, AbsenceStatus
+    from apps.tenants.holidays import holidays_by_workplace, holidays_for
+    from apps.users.workplace_history import workplaces_by_person
+
+    if not shifts:
+        return set()
+    people = {shift.employee_id: shift.employee for shift in shifts}
+    first_day = min(shift.day for shift in shifts)
+    last_day = max(shift.day for shift in shifts)
+
+    justified = _worked_days(people, first_day, last_day, rules)
+
+    by_workplace = holidays_by_workplace(first_day, last_day)
+    by_person = workplaces_by_person(list(people.values()), first_day, last_day)
+    for pk, person in people.items():
+        justified.update(
+            (pk, day) for day in holidays_for(person, first_day, last_day, by_workplace, by_person)
+        )
+
+    approved = Absence.objects.filter(
+        tenant=company, employee_id__in=people, status=AbsenceStatus.APPROVED
+    )
+    justified |= _absence_days(approved.filter(STOPS_THE_WHOLE_DAY), first_day, last_day)
+
+    by_hours: dict = {}
+    for absence in approved.filter(
+        start_time__isnull=False,
+        end_time__isnull=False,
+        start_date__lte=last_day,
+        end_date__gte=first_day,
+    ):
+        day = max(absence.start_date, first_day)
+        while day <= min(absence.end_date, last_day):
+            by_hours.setdefault((absence.employee_id, day), []).append(
+                (_minutes(absence.start_time), _minutes(absence.end_time))
+            )
+            day += timedelta(days=1)
+    for shift in shifts:
+        key = (shift.employee_id, shift.day)
+        if key in by_hours and _hours_cover(shift.segments, by_hours[key]):
+            justified.add(key)
+    return justified
+
+
+def _absence_days(absences, first_day: date, last_day: date) -> set:
+    """Los pares (persona, día) que tocan esas ausencias dentro del tramo."""
+    days: set = set()
+    for absence in absences.filter(start_date__lte=last_day, end_date__gte=first_day):
+        day = max(absence.start_date, first_day)
+        while day <= min(absence.end_date, last_day):
+            days.add((absence.employee_id, day))
+            day += timedelta(days=1)
+    return days
+
+
+def _minutes(when) -> int:
+    return when.hour * 60 + when.minute
+
+
+def _hours_cover(segments, ranges) -> bool:
+    """Si todos los tramos del turno caben en los permisos de ese día."""
+    for segment in segments:
+        start = _minutes(datetime.strptime(segment["start"], "%H:%M").time())
+        end = _minutes(datetime.strptime(segment["end"], "%H:%M").time())
+        if end <= start:
+            # Cruza la medianoche: un permiso por horas no pasa de un día al otro.
+            return False
+        reached = start
+        for low, high in sorted(ranges):
+            if low <= reached < high:
+                reached = high
+        if reached < end:
+            return False
+    return True
+
+
+def _worked_days(people: dict, first_day: date, last_day: date, rules) -> set:
+    """Los pares (persona, jornada) con algún fichaje vigente.
+
+    Los fichajes se reparten por jornada, con un día de margen a cada lado,
+    porque la jornada de la víspera puede meterse en el primero.
+    """
+    from apps.punches.workday import assign_workdays
+
+    punches = Punch.objects.filter(
+        employee_id__in=people,
+        is_active=True,
+        timestamp__date__gte=first_day - timedelta(days=1),
+        timestamp__date__lte=last_day + timedelta(days=2),
+    ).order_by("timestamp")
+    per_person: dict = {}
+    for punch in punches:
+        per_person.setdefault(punch.employee_id, []).append(punch)
+    worked: set = set()
+    for employee_id, theirs in per_person.items():
+        days = assign_workdays(theirs, people[employee_id], max_open_hours=rules.max_open_hours)
+        worked.update((employee_id, day) for day in days.values())
+    return worked
 
 
 def _row(shift, starts: datetime, ends: datetime) -> dict:
@@ -216,13 +295,46 @@ def _row(shift, starts: datetime, ends: datetime) -> dict:
 
 
 def unjustified_missed_shifts(*, company, scope=None, first=None, last=None) -> list[dict]:
-    """Las faltas sin justificar ya anotadas, para poder deshacerlas."""
+    """Las faltas sin justificar ya anotadas, para poder deshacerlas.
+
+    Cada una dice si todavía cuadra con el registro (`still_missed`). Una falta
+    anotada no impide que después se apruebe la corrección de la persona o una
+    baja médica con fecha de ese día: entonces el día tiene fichajes o queda
+    justificado, y la falta escrita ya no es verdad. Lo mismo si el turno se
+    borró o pasó a otra persona, o el día se declaró festivo. No se borra sola ---es una
+    decisión de alguien, con su rastro---, pero se señala para que se deshaga.
+    """
+    from apps.shifts.models import Shift
+    from apps.tenants.rules import WorkingTimeRules
+
     first_day, last_day = missed_window(company)
-    decisions = MissedShiftDecision.objects.filter(
-        tenant=company, day__gte=first or first_day, day__lte=last or last_day
-    ).select_related("employee", "decided_by")
+    decisions = list(
+        MissedShiftDecision.objects.filter(
+            tenant=company, day__gte=first or first_day, day__lte=last or last_day
+        )
+        .select_related("employee__workplace__tenant", "employee__tenant", "decided_by")
+        .order_by("-day", "employee__first_name")
+    )
     if scope is not None:
-        decisions = decisions.filter(employee__in=scope)
+        allowed = set(scope.values_list("pk", flat=True))
+        decisions = [d for d in decisions if d.employee_id in allowed]
+    if not decisions:
+        return []
+
+    wanted = {(d.employee_id, d.day) for d in decisions}
+    shifts = [
+        shift
+        for shift in Shift.objects.filter(
+            tenant=company,
+            employee_id__in={pk for pk, _ in wanted},
+            day__gte=min(day for _, day in wanted),
+            day__lte=max(day for _, day in wanted),
+        ).select_related("employee__workplace__tenant", "employee__tenant")
+        if (shift.employee_id, shift.day) in wanted
+    ]
+    with_shift = {(shift.employee_id, shift.day) for shift in shifts}
+    justified = _justified(company, shifts, WorkingTimeRules.for_company(company))
+
     return [
         {
             "employee": str(d.employee.id),
@@ -232,8 +344,11 @@ def unjustified_missed_shifts(*, company, scope=None, first=None, last=None) -> 
             "decided_by": d.decided_by.get_full_name() if d.decided_by else "",
             "decided_alone": d.decided_alone,
             "decided_at": d.decided_at.isoformat(),
+            # Sigue siendo verdad si el turno sigue ahí y nada lo justifica.
+            "still_missed": (d.employee_id, d.day) in with_shift
+            and (d.employee_id, d.day) not in justified,
         }
-        for d in decisions.order_by("-day", "employee__first_name")
+        for d in decisions
     ]
 
 
@@ -269,14 +384,23 @@ def mark_unjustified(*, employee, company, day: date, decided_by, note: str):
     alone = refuse_self_decision(
         subject=employee, decider=decided_by, company=company, what=_("a missed shift")
     )
-    decision = MissedShiftDecision.objects.create(
-        tenant=company,
-        employee=employee,
-        day=day,
-        note=note[:200],
-        decided_by=decided_by,
-        decided_alone=alone,
-    )
+    # Dos personas pueden pulsar a la vez: las dos pasan la comprobación y la
+    # segunda choca con la fila única. Que oiga que ya está, no un error 500.
+    try:
+        with transaction.atomic():
+            decision = MissedShiftDecision.objects.create(
+                tenant=company,
+                employee=employee,
+                day=day,
+                note=note[:200],
+                decided_by=decided_by,
+                decided_alone=alone,
+            )
+    except IntegrityError:
+        raise BusinessRuleError(
+            code="already_unjustified",
+            message=_("Somebody has just recorded that shift. Reload the list."),
+        ) from None
     transaction.on_commit(lambda: notify_employee(decision, undone=False))
     return decision
 

@@ -319,6 +319,13 @@ export default function TurnosSinFichar({ rows, unjustified, loading, error }) {
                     {t('anotada por {{quien}}', { quien: row.decided_by })}
                   </Typography>
                   <Typography variant="body2">{row.note}</Typography>
+                  {row.still_missed === false && (
+                    <Alert severity="warning" sx={{ mt: 1 }} data-testid="falta-ya-no-cuadra">
+                      {t(
+                        'Ese día ya tiene fichajes o una ausencia aprobada. Si la falta ya no es verdad, deshazla.',
+                      )}
+                    </Alert>
+                  )}
                 </Box>
                 <Button
                   size="small"

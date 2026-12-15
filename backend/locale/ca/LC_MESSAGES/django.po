@@ -5773,3 +5773,42 @@ msgstr ""
 "empresa: pot afegir els fitxatges que vas oblidar o registrar l'absència, i això\n"
 "es desfà."
 
+msgid "Shift ended with no clock events"
+msgstr "Torn acabat sense fitxatges"
+
+#, python-format
+msgid "Your shift of %(day)s has no clock events"
+msgstr "El teu torn del %(day)s no té fitxatges"
+
+msgid "If you worked, ask for a correction with the real times. If you did not, ask for the absence."
+msgstr "Si vas treballar, demana la correcció amb les hores reals. Si no, demana l'absència."
+
+#, python-format
+msgid ""
+"Hello %(first_name)s,\n"
+"\n"
+"You had a shift at %(company)s on %(day)s (%(hours)s) and there are no clock\n"
+"events for it.\n"
+"\n"
+"If you worked it, ask for a correction with the real times you started and\n"
+"finished. If you did not, ask for the absence and attach the document if there\n"
+"is one. Either way, from \"My day\" in the app."
+msgstr ""
+"Hola, %(first_name)s:\n"
+"\n"
+"Tenies torn a %(company)s el %(day)s (%(hours)s) i no hi ha cap fitxatge\n"
+"d'aquest torn.\n"
+"\n"
+"Si el vas treballar, demana una correcció amb les hores reals d'entrada i de\n"
+"sortida. Si no, demana l'absència i adjunta el justificant si n'hi ha. En tots\n"
+"dos casos, des de \"La meva jornada\" a l'aplicació."
+
+msgid ""
+"If nothing is done, your company will have to decide about that day, and it may\n"
+"record it as an unjustified absence."
+msgstr ""
+"Si no es fa res, la teva empresa haurà de decidir sobre aquell dia, i pot\n"
+"anotar-lo com a falta sense justificar."
+
+msgid "Somebody has just recorded that shift. Reload the list."
+msgstr "Algú acaba d'anotar aquest torn. Torna a carregar la llista."

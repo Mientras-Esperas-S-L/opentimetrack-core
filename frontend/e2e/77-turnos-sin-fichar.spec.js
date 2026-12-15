@@ -178,4 +178,50 @@ test.describe('Turnos sin fichar', () => {
       await limpiar(page, quien)
     }
   })
+
+  test('en el teléfono cabe, y una falta cuyo turno se borra avisa de que ya no cuadra', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await irA(page, '/panel', 'Resumen')
+    const quien = await preparar(page)
+    const ruido = vigilarConsola(page)
+    try {
+      await abrirLaCola(page)
+      await expect(tarjeta(page)).toBeVisible()
+      // Ni la tarjeta ni la barra de pestañas sacan la pantalla de su ancho, y los
+      // tres botones quedan dentro.
+      const sobra = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      expect(sobra).toBeLessThanOrEqual(0)
+      for (const nombre of [
+        'Registrar ausencia',
+        'Añadir el fichaje olvidado',
+        'Falta sin justificar',
+      ]) {
+        const caja = await tarjeta(page).getByRole('button', { name: nombre }).boundingBox()
+        expect(caja.x).toBeGreaterThanOrEqual(0)
+        expect(caja.x + caja.width).toBeLessThanOrEqual(390)
+      }
+
+      await tarjeta(page).getByRole('button', { name: 'Falta sin justificar' }).click()
+      await page.getByRole('dialog').getByLabel('Nota').fill('No vino (prueba).')
+      await page.getByRole('dialog').getByRole('button', { name: 'Anotar la falta' }).click()
+      await expect(anotada(page)).toBeVisible()
+      await expect(anotada(page).getByTestId('falta-ya-no-cuadra')).toHaveCount(0)
+
+      // Se borra el turno: la falta sigue escrita, pero ya no cuadra.
+      await api(page, '/shifts/clear/', {
+        method: 'POST',
+        body: { employees: [quien], date_from: DIA, date_to: DIA },
+      })
+      await page.reload()
+      await page.getByRole('tab', { name: /Sin fichar/ }).click()
+      await expect(anotada(page).getByTestId('falta-ya-no-cuadra')).toBeVisible()
+      expect(ruido()).toEqual([])
+    } finally {
+      await limpiar(page, quien)
+    }
+  })
 })
