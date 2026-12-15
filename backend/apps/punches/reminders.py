@@ -108,13 +108,18 @@ def reminders_due(company, now=None) -> list[DueReminder]:
         # commonest "forgot to clock out", and at 00:30 the shift's end is on the
         # previous date. Looking only at `today` would miss it every night.
         for day in (today, today - timedelta(days=1)):
-            shift = Shift.objects.filter(employee=person, day=day).first()
+            shift = Shift.objects.filter(employee=person, day=day).select_related("pattern").first()
             if shift is None:
                 continue
 
-            recon = day_reconciliation(employee=person, company=company, day=day)
+            recon = day_reconciliation(employee=person, company=company, day=day, shift=shift)
             planned_start = shift.starts_at.replace(tzinfo=person.tzinfo)
             planned_end = shift.ends_at.replace(tzinfo=person.tzinfo)
+            # Con horario flexible el aviso de entrada sale a la hora del turno,
+            # sin el margen de la empresa: ese margen es para no marcar tarde a
+            # quien llega a las 8:05, y con horario flexible nadie llega tarde.
+            flexible = shift.is_flexible
+            entry_due = planned_start + (timedelta(0) if flexible else entry_tol)
 
             # Missing entry: only for today, and only inside the shift. Nagging
             # about a shift that already ended helps nobody --- that is a
@@ -126,7 +131,7 @@ def reminders_due(company, now=None) -> list[DueReminder]:
                 day == today
                 and not _off_now(off, person, day, local_now)
                 and recon.status == "MISSING"
-                and planned_start + entry_tol <= local_now <= planned_end
+                and entry_due <= local_now <= planned_end
                 and (already := _times_due(person, day, PunchReminder.Kind.CLOCK_IN, now))
                 is not None
             ):
@@ -139,9 +144,12 @@ def reminders_due(company, now=None) -> list[DueReminder]:
             # margen de salida no sirve para esto: es el mismo que decide desde
             # cuándo cuenta una hora extra. Quien se fue sin fichar llega a sus
             # horas igual ---la jornada abierta sigue sumando--- y recibe el aviso.
+            # Con horario flexible no se espera al fin del turno: las horas se
+            # cuentan desde que entró, y quien entró a las 7:00 recibe el aviso
+            # a las 15:00.
             if (
                 recon.status == "OPEN"
-                and local_now >= planned_end + exit_tol
+                and (flexible or local_now >= planned_end + exit_tol)
                 and recon.worked_minutes >= recon.expected_minutes
                 and (already := _times_due(person, day, PunchReminder.Kind.CLOCK_OUT, now))
                 is not None

@@ -41,7 +41,7 @@ def pending_overtime(*, company, first: date, last: date, scope=None) -> list[di
     # propia cae en su empresa. Con `select_related("employee")` a secas seguían
     # saliendo dos consultas por persona y día, las del centro y la empresa.
     shifts = Shift.objects.filter(day__gte=first, day__lte=last).select_related(
-        "employee__workplace__tenant", "employee__tenant"
+        "employee__workplace__tenant", "employee__tenant", "pattern"
     )
     if scope is not None:
         shifts = shifts.filter(employee__in=scope)

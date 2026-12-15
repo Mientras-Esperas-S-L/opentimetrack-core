@@ -59,7 +59,16 @@ class ShiftPatternSerializer(SinRepetidos, serializers.ModelSerializer):
 
     class Meta:
         model = ShiftPattern
-        fields = ["id", "name", "segments", "colour", "is_active", "minutes", "shifts_count"]
+        fields = [
+            "id",
+            "name",
+            "segments",
+            "colour",
+            "is_active",
+            "flexible",
+            "minutes",
+            "shifts_count",
+        ]
         read_only_fields = ["id", "minutes", "shifts_count"]
 
     def validate_segments(self, value):
@@ -71,6 +80,7 @@ class ShiftSerializer(serializers.ModelSerializer):
     employee_name = serializers.CharField(source="employee.get_full_name", read_only=True)
     pattern_name = serializers.CharField(source="pattern.name", read_only=True, default="")
     colour = serializers.CharField(source="pattern.colour", read_only=True, default="#1b5e4a")
+    flexible = serializers.BooleanField(source="pattern.flexible", read_only=True, default=False)
     minutes = serializers.IntegerField(read_only=True)
 
     class Meta:
@@ -83,11 +93,12 @@ class ShiftSerializer(serializers.ModelSerializer):
             "pattern",
             "pattern_name",
             "colour",
+            "flexible",
             "segments",
             "minutes",
             "note",
         ]
-        read_only_fields = ["id", "employee_name", "pattern_name", "colour", "minutes"]
+        read_only_fields = ["id", "employee_name", "pattern_name", "colour", "flexible", "minutes"]
 
 
 def _weekdays_wanted(data: dict) -> list[int]:

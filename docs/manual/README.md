@@ -332,6 +332,14 @@ asignada no se puede eliminar: primero hay que moverla.
 **Turnos** define las formas de jornada: nombre, tramos horarios y color.
 **Cuadrante** las pinta sobre el calendario.
 
+Un turno puede llevar **Horario flexible**. Entonces la hora de entrada es una
+referencia, no una cita: el recordatorio de entrada sale a esa hora si la
+persona no ha fichado, sin esperar el margen de la empresa; nadie llega tarde,
+y lo que falte se cuenta en horas, no por la hora de salida; y el recordatorio
+de salida llega al cumplir las horas del turno contadas desde que entró, sin
+esperar al final. Las horas debidas, las extra y el registro no cambian. La
+casilla vale también para los días que ya estaban en el cuadrante.
+
 ### Pintar arrastrando
 
 La forma rápida. Encima de la rejilla hay una **paleta** con los turnos

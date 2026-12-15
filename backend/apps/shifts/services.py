@@ -2301,7 +2301,7 @@ def day_reconciliation(
     # en la mano, y volver a pedirlo era una consulta por día y persona: en una
     # lectura de horas extra pendientes, doscientas cuarenta y tres.
     if shift is None:
-        shift = Shift.objects.filter(employee=employee, day=day).first()
+        shift = Shift.objects.filter(employee=employee, day=day).select_related("pattern").first()
     status = build_day_status(employee, company, day, events=events)
     worked = status.worked_seconds // 60
 
@@ -2340,8 +2340,13 @@ def day_reconciliation(
             status="MISSING",
         )
 
+    # Horario flexible: la hora del turno es una referencia. Nadie llega tarde,
+    # y lo que falte se mide en horas, no en a qué hora se fue: quien entra a
+    # las 7:00 y sale a las 15:00 de un turno de 8:00 a 16:00 ha cumplido.
+    flexible = shift.is_flexible
+
     late = early = overtime = 0
-    if first_in is not None:
+    if first_in is not None and not flexible:
         lateness = first_in.astimezone(zone) - planned_start
         if lateness > entry_tol:
             late = int(lateness.total_seconds() // 60)
@@ -2349,7 +2354,10 @@ def day_reconciliation(
     if status.state in {"WORKING", "ON_BREAK"}:
         status_label = "OPEN"
     else:
-        if last_out is not None:
+        if flexible:
+            if shift.minutes - worked > rules.exit_tolerance_minutes:
+                early = shift.minutes - worked
+        elif last_out is not None:
             earliness = planned_end - last_out.astimezone(zone)
             if earliness > exit_tol:
                 early = int(earliness.total_seconds() // 60)

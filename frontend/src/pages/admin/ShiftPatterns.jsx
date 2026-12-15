@@ -10,9 +10,11 @@ import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
+import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
@@ -52,6 +54,7 @@ function PatternDialog({ open, pattern, onClose, onSave, saving, error }) {
       name: pattern?.name ?? '',
       colour: pattern?.colour ?? PALETTE[0],
       segments: pattern?.segments ?? [{ start: '08:00', end: '16:00' }],
+      flexible: pattern?.flexible ?? false,
     })
   }
   if (!open && loaded !== null) setLoaded(null)
@@ -153,6 +156,23 @@ function PatternDialog({ open, pattern, onClose, onSave, saving, error }) {
                 />
                 {crossesMidnight &&
                   ` ${t('Un tramo cruza la medianoche: se cuenta como turno de noche.')}`}
+              </Typography>
+            </Box>
+
+            <Box>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={form.flexible}
+                    onChange={(e) => setForm({ ...form, flexible: e.target.checked })}
+                  />
+                }
+                label={t('Horario flexible')}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                {t(
+                  'La hora de entrada es una referencia: se avisa a esa hora si no se ha fichado, nunca cuenta como retraso y se avisa de fichar la salida al cumplir las horas, contadas desde que se entró. Vale también para los días ya puestos en el cuadrante.',
+                )}
               </Typography>
             </Box>
 
@@ -287,12 +307,12 @@ export default function ShiftPatterns() {
                   <Typography variant="body2" color="text.secondary">
                     {pattern.segments.map((s) => `${s.start}–${s.end}`).join(' y ')}
                   </Typography>
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    sx={{ mt: 1 }}
-                    label={hhmm(pattern.minutes)}
-                  />
+                  <Stack direction="row" sx={{ gap: 1, mt: 1, flexWrap: 'wrap' }}>
+                    <Chip size="small" variant="outlined" label={hhmm(pattern.minutes)} />
+                    {pattern.flexible && (
+                      <Chip size="small" color="primary" variant="outlined" label={t('Flexible')} />
+                    )}
+                  </Stack>
                 </Box>
                 {isAdmin && (
                   <Stack direction="row" sx={{ gap: 0.5, flexShrink: 0 }}>
