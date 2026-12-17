@@ -38,6 +38,7 @@ from django.utils import timezone
 
 from apps.common.models import tenant_context
 from apps.punches.models import Punch, PunchType
+from apps.punches.tests.a_mano import retocar_fichajes
 from apps.reports.services import build_report, day_notes, to_csv
 from apps.tenants.models import Tenant
 from apps.users.models import User
@@ -84,11 +85,12 @@ def jornada(company):
 
 def por_debajo(punch, horas):
     """Lo que haría alguien con acceso a la base, que es el caso que el sello cubre."""
-    with connection.cursor() as cur:
-        cur.execute(
-            "UPDATE punches_punch SET timestamp = timestamp - interval %s WHERE id = %s",
-            [f"{horas} hours", str(punch.pk)],
-        )
+    with retocar_fichajes():
+        with connection.cursor() as cur:
+            cur.execute(
+                "UPDATE punches_punch SET timestamp = timestamp - interval %s WHERE id = %s",
+                [f"{horas} hours", str(punch.pk)],
+            )
 
 
 def informe_de(company, jornada):
@@ -144,11 +146,12 @@ def test_la_huella_cambia_cuando_aparece_el_aviso(company, jornada):
     """
     limpia = informe_de(company, jornada).fingerprint
 
-    with connection.cursor() as cur:
-        cur.execute(
-            "UPDATE punches_punch SET source = %s WHERE id = %s",
-            ["ADMIN", str(jornada["entrada"].pk)],
-        )
+    with retocar_fichajes():
+        with connection.cursor() as cur:
+            cur.execute(
+                "UPDATE punches_punch SET source = %s WHERE id = %s",
+                ["ADMIN", str(jornada["entrada"].pk)],
+            )
 
     tocada = informe_de(company, jornada)
     assert tocada.rows[0].seconds == 8 * 3600, "las horas no debían moverse"

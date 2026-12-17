@@ -27,6 +27,7 @@ from apps.common.clock import local_today
 from apps.common.models import tenant_context
 from apps.punches.models import Punch, PunchType
 from apps.punches.services import register_punch
+from apps.punches.tests.a_mano import retocar_fichajes
 from apps.tenants.models import Tenant
 from apps.users.models import Role, User
 
@@ -148,9 +149,10 @@ def test_tampering_with_a_stored_punch_is_detectable(people, company):
         punch = register_punch(employee=people["worker"], company=company)
         assert punch.verify_hash()
 
-        Punch.objects_all_tenants.filter(pk=punch.pk).update(
-            timestamp=punch.timestamp - timedelta(hours=3)
-        )
+        with retocar_fichajes():
+            Punch.objects_all_tenants.filter(pk=punch.pk).update(
+                timestamp=punch.timestamp - timedelta(hours=3)
+            )
         punch.refresh_from_db()
 
     assert not punch.verify_hash()

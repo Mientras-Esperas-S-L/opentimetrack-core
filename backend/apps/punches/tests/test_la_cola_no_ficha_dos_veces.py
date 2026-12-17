@@ -22,6 +22,7 @@ from rest_framework.test import APIClient
 
 from apps.common.models import tenant_context
 from apps.punches.models import Punch, PunchType
+from apps.punches.tests.a_mano import retocar_fichajes
 from apps.tenants.identity import SsoProvider
 from apps.tenants.models import Application, ApplicationCredential, ApplicationScope, Tenant
 from apps.users.models import User
@@ -169,9 +170,10 @@ def test_without_a_key_the_retry_would_have_recorded_an_exit(phone, rosa):
     phone.post("/api/punches/", {}, format="json")
     # Pasado el margen del doble toque, que es de segundos y no de una cola.
     with tenant_context(rosa.tenant_id):
-        Punch.objects.filter(employee=rosa).update(
-            timestamp=Punch.objects.get(employee=rosa).timestamp - dt.timedelta(minutes=30)
-        )
+        with retocar_fichajes():
+            Punch.objects.filter(employee=rosa).update(
+                timestamp=Punch.objects.get(employee=rosa).timestamp - dt.timedelta(minutes=30)
+            )
     phone.post("/api/punches/", {}, format="json")
 
     with tenant_context(rosa.tenant_id):
@@ -187,9 +189,10 @@ def test_without_a_key_the_retry_would_have_recorded_an_exit(phone, rosa):
 def test_two_different_keys_are_two_punches(phone, rosa):
     primero = phone.post("/api/punches/", {}, format="json", HTTP_IDEMPOTENCY_KEY="cola-1")
     with tenant_context(rosa.tenant_id):
-        Punch.objects.filter(employee=rosa).update(
-            timestamp=Punch.objects.get(employee=rosa).timestamp - dt.timedelta(minutes=30)
-        )
+        with retocar_fichajes():
+            Punch.objects.filter(employee=rosa).update(
+                timestamp=Punch.objects.get(employee=rosa).timestamp - dt.timedelta(minutes=30)
+            )
     segundo = phone.post("/api/punches/", {}, format="json", HTTP_IDEMPOTENCY_KEY="cola-2")
 
     assert primero.status_code == 201
@@ -257,9 +260,10 @@ def test_another_application_cannot_read_back_this_punch(
     vecina.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
 
     with tenant_context(rosa.tenant_id):
-        Punch.objects.filter(employee=rosa).update(
-            timestamp=Punch.objects.get(employee=rosa).timestamp - dt.timedelta(minutes=30)
-        )
+        with retocar_fichajes():
+            Punch.objects.filter(employee=rosa).update(
+                timestamp=Punch.objects.get(employee=rosa).timestamp - dt.timedelta(minutes=30)
+            )
     answer = vecina.post("/api/punches/", {}, format="json", HTTP_IDEMPOTENCY_KEY="cola-1")
 
     assert answer.status_code == 201, "la misma clave en otra aplicación es otra operación"

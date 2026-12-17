@@ -33,6 +33,7 @@ from apps.punches.models import (
     PunchSource,
     PunchType,
 )
+from apps.punches.tests.a_mano import retocar_fichajes
 from apps.tenants.models import Tenant
 from apps.users.models import User
 
@@ -150,7 +151,8 @@ def test_las_versiones_viejas_siguen_verificando_bajo_su_regla(gente):
         # sobre la hora local, tal como quedaron los 577 de la base.
         creado.hash_version = 3
         creado.hash_integrity = creado._hash_v3()
-        creado.save(update_fields=["hash_version", "hash_integrity"])
+        with retocar_fichajes():
+            creado.save(update_fields=["hash_version", "hash_integrity"])
         vuelto = Punch.objects.get(pk=creado.pk)
 
     assert vuelto.hash_version == 3

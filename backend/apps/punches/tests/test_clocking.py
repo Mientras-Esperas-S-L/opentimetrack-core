@@ -18,6 +18,7 @@ from apps.common.exceptions import BusinessRuleError
 from apps.common.models import tenant_context
 from apps.punches.models import Punch, PunchSource, PunchType
 from apps.punches.services import build_day_status, register_punch
+from apps.punches.tests.a_mano import retocar_fichajes
 from apps.tenants.models import Tenant
 from apps.users.models import User
 
@@ -90,9 +91,10 @@ def test_tampering_with_the_record_breaks_the_hash(company, employee):
     """The point of the hash: a change made behind the API's back is detectable."""
     punch = register_punch(employee=employee, company=company)
 
-    Punch.objects_all_tenants.filter(pk=punch.pk).update(
-        timestamp=punch.timestamp - timedelta(hours=2)
-    )
+    with retocar_fichajes():
+        Punch.objects_all_tenants.filter(pk=punch.pk).update(
+            timestamp=punch.timestamp - timedelta(hours=2)
+        )
     punch.refresh_from_db()
 
     assert not punch.verify_hash()

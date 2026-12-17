@@ -38,6 +38,8 @@ GUARDIANES_POR_TABLA = {
         "platform_audit_no_delete",
         "platform_audit_no_truncate",
     ),
+    # El registro de jornada (punches/0017): anular sí, reescribir o borrar no.
+    "punches_punch": ("punch_no_rewrite", "punch_no_delete", "punch_no_truncate"),
 }
 
 

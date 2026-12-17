@@ -15,6 +15,7 @@ from rest_framework.test import APIClient
 from apps.common.models import tenant_context
 from apps.punches.models import OvertimeDecision, Punch, PunchType
 from apps.punches.overtime import decide_overtime, pending_overtime
+from apps.punches.tests.a_mano import retocar_fichajes
 from apps.shifts.models import Shift
 from apps.tenants.models import Tenant
 from apps.users.models import Role, User
@@ -224,9 +225,10 @@ def test_a_changed_figure_reopens_the_day(company, people):
         )
 
         # Una corrección hace que fueran dos horas.
-        out.timestamp = datetime(2026, 9, 1, 17, 0, tzinfo=UTC)
-        out.hash_integrity = ""
-        out.save()
+        with retocar_fichajes():
+            out.timestamp = datetime(2026, 9, 1, 17, 0, tzinfo=UTC)
+            out.hash_integrity = ""
+            out.save()
         del entry
         rows = pending_overtime(company=company, first=date(2026, 9, 1), last=date(2026, 9, 30))
     assert len(rows) == 1

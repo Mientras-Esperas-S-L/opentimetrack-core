@@ -40,12 +40,12 @@ from __future__ import annotations
 from datetime import date, datetime, time
 
 from django.core.management.base import BaseCommand
-from django.db import transaction
 
 from apps.audit.models import AuditAction
 from apps.audit.services import record
 from apps.common.clock import local_today
 from apps.punches.corrections import CorrectionStatus, PunchCorrection
+from apps.punches.inmutable import borrado_de_fichajes
 from apps.punches.models import Punch
 from apps.tenants.models import Tenant
 
@@ -125,7 +125,9 @@ class Command(BaseCommand):
             rows = 0
 
             if count and not dry_run:
-                with transaction.atomic():
+                # Atómica y con permiso de borrar: la base rechaza cualquier
+                # DELETE de fichajes que no lo pida (migración 0017).
+                with borrado_de_fichajes():
                     # Antes que los fichajes, porque `PunchCorrection.target` es
                     # PROTECT y el borrado se plantaría a mitad. Estas son las
                     # ya resueltas: las abiertas retienen su fichaje, arriba.

@@ -1464,7 +1464,12 @@ class Command(BaseCommand):
         # veces con la misma clave de React---.
         cuando = quitada.timestamp if quitada else None
         if quitada:
-            quitada.delete()
+            # Una jornada de mentira a la que le falta la entrada: la base no
+            # deja borrar fichajes sin pedirlo (punches/0017).
+            from apps.punches.inmutable import borrado_de_fichajes
+
+            with borrado_de_fichajes():
+                quitada.delete()
 
         imposed = propose_correction(
             employee=people["annual"],
@@ -1518,9 +1523,12 @@ class Command(BaseCommand):
         """
         from apps.audit.models import AuditLog
         from apps.punches.corrections import PunchCorrection
+        from apps.punches.inmutable import borrado_de_fichajes
 
         PunchCorrection.objects_all_tenants.filter(tenant=company).delete()
-        Punch.objects_all_tenants.filter(tenant=company).delete()
+        # La base no deja borrar fichajes sin pedirlo (punches/0017).
+        with borrado_de_fichajes():
+            Punch.objects_all_tenants.filter(tenant=company).delete()
         Shift.objects_all_tenants.filter(tenant=company).delete()
         ShiftPattern.objects_all_tenants.filter(tenant=company).delete()
         Absence.objects_all_tenants.filter(tenant=company).delete()

@@ -34,6 +34,7 @@ from rest_framework.test import APIClient
 
 from apps.common.models import tenant_context
 from apps.punches.models import Punch
+from apps.punches.tests.a_mano import retocar_fichajes
 from apps.tenants.models import Tenant
 from apps.users.models import Role, User, Workplace
 
@@ -149,7 +150,8 @@ def test_moverla_de_centro_tampoco(mundo):
 def test_un_fichaje_de_antes_del_campo_usa_el_huso_de_la_persona(mundo):
     """Lo que había antes sigue leyéndose como se leía: no hay dato mejor."""
     with tenant_context(mundo["empresa"].id):
-        Punch.objects.filter(employee=mundo["quien"]).update(time_zone="")
+        with retocar_fichajes():
+            Punch.objects.filter(employee=mundo["quien"]).update(time_zone="")
 
     # El de su centro, que es Canarias, así que a la misma hora que antes.
     assert "09:00" in fila_del_dia(mundo)
@@ -159,7 +161,8 @@ def test_un_fichaje_de_antes_del_campo_usa_el_huso_de_la_persona(mundo):
 def test_un_huso_que_ya_no_existe_no_tumba_el_informe(mundo):
     """La base de husos del sistema cambia con los años."""
     with tenant_context(mundo["empresa"].id):
-        Punch.objects.filter(employee=mundo["quien"]).update(time_zone="Marte/Olympus")
+        with retocar_fichajes():
+            Punch.objects.filter(employee=mundo["quien"]).update(time_zone="Marte/Olympus")
 
     fila = fila_del_dia(mundo)
     assert "2026-05-20" in fila

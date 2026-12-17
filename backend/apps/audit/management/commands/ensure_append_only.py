@@ -11,8 +11,8 @@ ruido, y que volver a aplicarla no puede obligar a deshacer siete migraciones.
 
     python manage.py ensure_append_only [--dry-run]
 
-Es idempotente: con todos puestos no toca nada y lo dice. Cubre las dos tablas
-inmutables: el rastro de cada empresa y el de la instalación.
+Es idempotente: con todos puestos no toca nada y lo dice. Cubre las tres tablas
+inmutables: el rastro de cada empresa, el de la instalación y los fichajes.
 """
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ from __future__ import annotations
 from django.core.management.base import BaseCommand
 from django.db import connection
 
-#: El mismo SQL que las migraciones (`0002` y `0022`), palabra por palabra.
+#: El mismo SQL que las migraciones (`audit/0002`, `audit/0022` y `punches/0017`),
+#: palabra por palabra.
 #: Repetido a propósito: si se importara de allí, editar una migración cambiaría en
 #: silencio lo que este comando repone, y una migración ya aplicada no se edita.
 TABLAS = {
@@ -79,6 +80,64 @@ $$ LANGUAGE plpgsql;
             ),
         },
     ),
+    # El registro de jornada. Su función, la de `punches/0017` palabra por palabra.
+    "punches_punch": (
+        """
+CREATE OR REPLACE FUNCTION punch_is_append_only() RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'TRUNCATE' THEN
+        RAISE EXCEPTION 'punches_punch is append-only: TRUNCATE is not allowed on this table';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN
+        IF current_setting('ott.purga_fichajes', true) IS DISTINCT FROM 'on' THEN
+            RAISE EXCEPTION 'punches_punch is append-only: DELETE is not allowed on this table'
+                USING HINT = 'Void the clock event instead. Only the retention purge deletes.';
+        END IF;
+        RETURN OLD;
+    END IF;
+
+    IF (to_jsonb(NEW) - ARRAY['is_active', 'voided_at', 'replaced_by_id', 'ip_address',
+                             'device_id', 'user_agent', 'evidence', 'updated_at'])
+       IS DISTINCT FROM
+       (to_jsonb(OLD) - ARRAY['is_active', 'voided_at', 'replaced_by_id', 'ip_address',
+                             'device_id', 'user_agent', 'evidence', 'updated_at'])
+    THEN
+        RAISE EXCEPTION 'punches_punch: what a clock event records cannot be changed'
+            USING HINT = 'Ask for a correction: it voids this event and records a new one.';
+    END IF;
+
+    IF NOT OLD.is_active AND (NEW.is_active OR NEW.voided_at IS DISTINCT FROM OLD.voided_at) THEN
+        RAISE EXCEPTION 'punches_punch: a voided clock event stays voided';
+    END IF;
+
+    IF (NEW.ip_address IS DISTINCT FROM OLD.ip_address AND NEW.ip_address IS NOT NULL)
+       OR (NEW.device_id IS DISTINCT FROM OLD.device_id AND NEW.device_id <> '')
+       OR (NEW.user_agent IS DISTINCT FROM OLD.user_agent AND NEW.user_agent <> '')
+       OR (NEW.evidence IS DISTINCT FROM OLD.evidence AND NEW.evidence <> '{}'::jsonb)
+    THEN
+        RAISE EXCEPTION 'punches_punch: security metadata can only be emptied';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+""",
+        {
+            "punch_no_rewrite": (
+                "CREATE TRIGGER punch_no_rewrite BEFORE UPDATE ON punches_punch "
+                "FOR EACH ROW EXECUTE FUNCTION punch_is_append_only();"
+            ),
+            "punch_no_delete": (
+                "CREATE TRIGGER punch_no_delete BEFORE DELETE ON punches_punch "
+                "FOR EACH ROW EXECUTE FUNCTION punch_is_append_only();"
+            ),
+            "punch_no_truncate": (
+                "CREATE TRIGGER punch_no_truncate BEFORE TRUNCATE ON punches_punch "
+                "FOR EACH STATEMENT EXECUTE FUNCTION punch_is_append_only();"
+            ),
+        },
+    ),
 }
 
 #: Los del rastro de las empresas, con su nombre de siempre.
@@ -86,7 +145,7 @@ GUARDIANES = TABLAS["audit_auditlog"][1]
 
 
 class Command(BaseCommand):
-    help = "Recreates the append-only triggers on the audit trails if any are missing."
+    help = "Recreates the append-only triggers on the audit trails and clock events if missing."
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="Say what is missing only.")
