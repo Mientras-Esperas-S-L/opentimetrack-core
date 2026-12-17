@@ -5399,3 +5399,11 @@ msgstr ""
 
 msgid "Somebody has just recorded that shift. Reload the list."
 msgstr "Alguien acaba de anotar ese turno. Vuelve a cargar la lista."
+
+#: apps/shifts/models.py
+msgid "flexible hours"
+msgstr "horario flexible"
+
+#: apps/shifts/models.py
+msgid "The start time is a reference: reminded at that time if nobody has clocked in, never counted as late, and reminded to clock out once the day's hours are worked."
+msgstr "La hora de entrada es una referencia: se recuerda fichar a esa hora si no se ha fichado, nunca cuenta como retraso y se recuerda fichar la salida al cumplir las horas del día."

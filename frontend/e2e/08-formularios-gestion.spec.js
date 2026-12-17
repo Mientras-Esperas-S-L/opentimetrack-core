@@ -158,6 +158,43 @@ test.describe('Turnos', () => {
 
     expect(ruido()).toEqual([])
   })
+
+  test('horario flexible: se marca, se ve en la lista y se puede quitar', async ({ page }) => {
+    const ruido = vigilarConsola(page)
+    const nombre = `Flexible ${marca()}`
+
+    await irA(page, '/panel/turnos', 'Turnos')
+    await page.getByRole('button', { name: 'Nuevo turno' }).click()
+    const dialogo = page.getByRole('dialog')
+    await dialogo.getByRole('textbox', { name: /^Nombre/ }).fill(nombre)
+    const casilla = dialogo.getByRole('switch', { name: 'Horario flexible' })
+    // Por defecto no: un turno corriente sigue marcando tarde y esperando al
+    // fin del turno para el aviso de salida.
+    await expect(casilla).not.toBeChecked()
+    await casilla.check()
+    await dialogo.getByRole('button', { name: 'Guardar' }).click()
+    await expect(dialogo).toBeHidden()
+
+    // Al recargar sigue marcado: que se vea en la lista no prueba que se guardó.
+    await page.reload()
+    const fila = page.getByRole('listitem').filter({ hasText: nombre })
+    await expect(fila.getByText('Flexible', { exact: true })).toBeVisible()
+
+    await fila.getByRole('button', { name: `Editar ${nombre}` }).click()
+    await expect(dialogo.getByRole('switch', { name: 'Horario flexible' })).toBeChecked()
+    await dialogo.getByRole('switch', { name: 'Horario flexible' }).uncheck()
+    await dialogo.getByRole('button', { name: 'Guardar' }).click()
+    await expect(dialogo).toBeHidden()
+    await page.reload()
+    await expect(fila).toBeVisible()
+    await expect(fila.getByText('Flexible', { exact: true })).toHaveCount(0)
+
+    await fila.getByRole('button', { name: 'Eliminar' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Eliminar' }).click()
+    await expect(page.getByRole('listitem').filter({ hasText: nombre })).toHaveCount(0)
+
+    expect(ruido()).toEqual([])
+  })
 })
 
 test.describe('Ajustes de la empresa', () => {

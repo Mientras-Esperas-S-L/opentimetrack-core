@@ -1316,5 +1316,8 @@
   "Sin fichar": "Sen fichar",
   "Un turno terminó sin ningún fichaje": "Unha quenda rematou sen ningunha fichaxe",
   "{{cuantos}} turnos terminaron sin ningún fichaje": "{{cuantos}} quendas remataron sen ningunha fichaxe",
-  "Ese día ya tiene fichajes o una ausencia aprobada. Si la falta ya no es verdad, deshazla.": "Ese día xa ten fichaxes ou unha ausencia aprobada. Se a falta xa non é certa, desfaina."
+  "Ese día ya tiene fichajes o una ausencia aprobada. Si la falta ya no es verdad, deshazla.": "Ese día xa ten fichaxes ou unha ausencia aprobada. Se a falta xa non é certa, desfaina.",
+  "Horario flexible": "Horario flexible",
+  "Flexible": "Flexible",
+  "La hora de entrada es una referencia: se avisa a esa hora si no se ha fichado, nunca cuenta como retraso y se avisa de fichar la salida al cumplir las horas, contadas desde que se entró. Vale también para los días ya puestos en el cuadrante.": "A hora de entrada é unha referencia: avísase a esa hora se non se fichou, nunca conta como atraso e avísase de fichar a saída ao cumprir as horas, contadas desde que se entrou. Vale tamén para os días xa postos no cadrante."
 }

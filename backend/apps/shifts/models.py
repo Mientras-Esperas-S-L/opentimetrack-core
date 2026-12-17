@@ -82,6 +82,20 @@ class ShiftPattern(TenantOwnedModel):
         help_text=_("Hex, for the roster. Never the only way a shift is identified."),
     )
     is_active = models.BooleanField(_("active"), default=True)
+    # Horario flexible: la hora de entrada es una referencia, no una cita. Solo
+    # cambia los avisos y las etiquetas del día ---las horas debidas, las extra
+    # y lo que se ficha son lo mismo---, así que se lee del turno tal como está
+    # hoy y vale también para los días ya puestos. Con las horas no se hace así,
+    # porque reescribir las de un día publicado sí cambiaría el saldo.
+    flexible = models.BooleanField(
+        _("flexible hours"),
+        default=False,
+        help_text=_(
+            "The start time is a reference: reminded at that time if nobody has "
+            "clocked in, never counted as late, and reminded to clock out once "
+            "the day's hours are worked."
+        ),
+    )
 
     class Meta:
         verbose_name = _("shift pattern")
@@ -150,6 +164,11 @@ class Shift(TenantOwnedModel):
     @property
     def minutes(self) -> int:
         return sum(span_minutes(span) for span in self.segments)
+
+    @property
+    def is_flexible(self) -> bool:
+        """Si su turno tiene horario flexible. Un día sin turno de origen, no."""
+        return bool(self.pattern_id) and self.pattern.flexible
 
     @property
     def starts_at(self) -> datetime:
