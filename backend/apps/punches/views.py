@@ -18,6 +18,7 @@ from apps.common.filters import LocalDayRangeFilter
 from apps.common.network import client_ip
 from apps.common.permissions import IsAuthenticatedInTenant
 from apps.common.scope import person_in_scope, visible_people
+from apps.common.throttling import PunchRateThrottle
 from apps.punches import idempotency
 from apps.punches.models import HoursNature, Punch, PunchSource
 from apps.punches.serializers import PunchSerializer, PunchWriteSerializer
@@ -182,6 +183,14 @@ class PunchViewSet(
                 request=request, target_employee=person, note="listado de fichajes"
             )
         return super().list(request, *args, **kwargs)
+
+    def get_throttles(self):
+        # El límite de fichar es solo para fichar: la lista y el día los pide el
+        # panel varias veces por pantalla y no deben gastarlo.
+        throttles = super().get_throttles()
+        if self.action == "create":
+            throttles.append(PunchRateThrottle())
+        return throttles
 
     def get_queryset(self):
         # `employee__workplace` y `employee__tenant` porque cada fichaje dice

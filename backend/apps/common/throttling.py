@@ -45,6 +45,20 @@ class PersonRateThrottle(UserRateThrottle):
         return super().get_cache_key(request, view)
 
 
+class PunchRateThrottle(PersonRateThrottle):
+    """How often one person can clock, on its own bucket.
+
+    The `punch` rate sat in settings and nothing asked for it, so clocking had no
+    limit of its own. Only the double-tap guard stood in the way, and that one
+    refuses a punch within five seconds of the last --- it still lets a session in
+    a loop write one every five seconds into the chained record. The view applies
+    this to creating a punch only: reading the list or the day must not spend it.
+    Applications keep their own bucket, as with the ordinary limit.
+    """
+
+    scope = "punch"
+
+
 class ApplicationRateThrottle(UserRateThrottle):
     """The per-application limit, keyed on the credential.
 
