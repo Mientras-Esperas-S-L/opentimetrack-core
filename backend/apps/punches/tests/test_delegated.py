@@ -501,6 +501,79 @@ def test_una_evidencia_normal_pasa(client, company, employee):
     )
 
     assert respuesta.status_code == 201
+    # Con la ubicación de la empresa apagada (lo de serie): las coordenadas del
+    # sensor son su prueba y se guardan igual. Solo `location` sigue el interruptor.
+    assert company.punch_location is False
+    with tenant_context(company.id):
+        assert Punch.objects.get(employee=employee).evidence == {
+            "lat": 36.6866,
+            "lon": -6.1367,
+            "precision_m": 8,
+            "zona": "Nave 3",
+        }
+
+
+@pytest.mark.django_db
+def test_con_la_ubicacion_apagada_la_aplicacion_no_la_cuela(client, company, employee):
+    """El interruptor de la empresa vale también para esta puerta.
+
+    `location` dentro de la evidencia es lo que el responsable ve con enlace al
+    mapa. Apagado, la puerta normal la tira; por aquí entraba tal cual. El resto
+    de la prueba del sensor se guarda igual.
+    """
+    assert company.punch_location is False
+    _app, token = authorise(company, [ApplicationScope.PUNCH_DELEGATED])
+
+    respuesta = as_application(client, token).post(
+        reverse("punch-delegated"),
+        {
+            "employee_ref": "EMP-0003",
+            "trigger": PunchTrigger.GEOFENCE,
+            "evidence": {"zona": "Nave 3", "location": {"lat": 36.6866, "lon": -6.1367}},
+        },
+        format="json",
+    )
+
+    assert respuesta.status_code == 201
+    assert respuesta.json()["location"] is None
+    with tenant_context(company.id):
+        assert Punch.objects.get(employee=employee).evidence == {"zona": "Nave 3"}
+
+
+@pytest.mark.django_db
+def test_con_la_ubicacion_encendida_la_aplicacion_la_guarda(client, company, employee):
+    company.punch_location = True
+    company.save(update_fields=["punch_location"])
+    _app, token = authorise(company, [ApplicationScope.PUNCH_DELEGATED])
+    aqui = {"lat": 36.6866, "lon": -6.1367}
+
+    respuesta = as_application(client, token).post(
+        reverse("punch-delegated"),
+        {"employee_ref": "EMP-0003", "evidence": {"location": aqui}},
+        format="json",
+    )
+
+    assert respuesta.status_code == 201
+    assert respuesta.json()["location"] == aqui
+
+
+@pytest.mark.django_db
+def test_con_la_ubicacion_encendida_una_imposible_no_entra(client, company, employee):
+    """El mismo validador que la web: una latitud de 200 no es un sitio."""
+    company.punch_location = True
+    company.save(update_fields=["punch_location"])
+    _app, token = authorise(company, [ApplicationScope.PUNCH_DELEGATED])
+
+    respuesta = as_application(client, token).post(
+        reverse("punch-delegated"),
+        {"employee_ref": "EMP-0003", "evidence": {"location": {"lat": 200, "lon": -6.1367}}},
+        format="json",
+    )
+
+    assert respuesta.status_code == 400
+    assert "evidence" in respuesta.data["error"]["details"]
+    with tenant_context(company.id):
+        assert Punch.objects.count() == 0
 
 
 # ------------------------------------------------------------------ the retry
