@@ -33,8 +33,8 @@ Para el caso normal: una empresa, un servidor. Cron ya está instalado, no hay
 que vigilarlo y toda la configuración son dos líneas.
 
 ```cron
-*/5 * * * *  cd /srv/opentimetrack/backend && /srv/venv/bin/python manage.py send_punch_reminders
-*/5 * * * *  cd /srv/opentimetrack/backend && /srv/venv/bin/python manage.py send_shift_notices
+* * * * *    cd /srv/opentimetrack/backend && /srv/venv/bin/python manage.py send_punch_reminders
+* * * * *    cd /srv/opentimetrack/backend && /srv/venv/bin/python manage.py send_shift_notices
 30 3 * * *   cd /srv/opentimetrack/backend && /srv/venv/bin/python manage.py purge_security_metadata
 0 4 * * *    cd /srv/opentimetrack/backend && /srv/venv/bin/python manage.py flushexpiredtokens
 30 4 * * *   cd /srv/opentimetrack/backend && /srv/venv/bin/python manage.py purge_expired_records
@@ -54,7 +54,7 @@ python manage.py purge_expired_records --dry-run
 Con contenedores, lo mismo desde el anfitrión:
 
 ```cron
-*/5 * * * *  docker compose exec -T api python manage.py send_punch_reminders
+* * * * *    docker compose exec -T api python manage.py send_punch_reminders
 ```
 
 Los comandos son **idempotentes**: ejecutarlos dos veces no avisa dos veces
@@ -71,7 +71,7 @@ la programación.
 ```ini
 SCHEDULER=celery
 CELERY_BROKER_URL=redis://redis:6379/0   # por defecto, el mismo Redis que la caché
-REMINDER_EVERY_MINUTES=5
+REMINDER_EVERY_MINUTES=1
 ```
 
 Y dos procesos, que hacen cosas distintas y hacen falta los dos:

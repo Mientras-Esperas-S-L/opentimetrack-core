@@ -1,9 +1,9 @@
 """Send clock-in / clock-out reminders that are due right now.
 
-Meant to run every few minutes from cron or celery-beat. Idempotent: the
+Meant to run every minute from cron or celery-beat. Idempotent: the
 `PunchReminder` dedup means running it twice sends nothing twice.
 
-    */5 * * * *  python manage.py send_punch_reminders
+    * * * * *  python manage.py send_punch_reminders
 
 Quiet when there is nothing to send: what it did goes to the log at INFO, and
 only when it sent something. `-v 2` prints the count per company as well.
@@ -42,11 +42,12 @@ class Command(BaseCommand):
                 self.stdout.write(f"  {company.name}: {sent}")
             total += sent
 
-        # Por el log y solo si hay algo que contar. Corre cada cinco minutos, y
-        # escrito en la salida estándar cada vuelta dejaba 288 líneas al día de
-        # «0 reminders sent» ---como WARNING, además: Celery pasa lo que un
-        # trabajo escribe en la salida a su log con ese nivel---. Una línea que
-        # sale siempre no se lee, y entre ellas se pierde la que sí importa.
+        # Por el log y solo si hay algo que contar. Corre cada minuto, y escrito
+        # en la salida estándar dejaba una línea de «0 reminders sent» en cada
+        # vuelta ---288 al día cuando corría cada cinco minutos, y como WARNING:
+        # Celery pasa lo que un trabajo escribe en la salida a su log con ese
+        # nivel---. Una línea que sale siempre no se lee, y entre ellas se pierde
+        # la que sí importa.
         if total:
             log.info("%s reminders sent", total)
         else:

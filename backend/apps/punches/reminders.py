@@ -298,7 +298,7 @@ def send_reminders(company, now=None) -> int:
     """Send every due reminder, and record that it went out.
 
     The record is written whether or not the mail leaves: an SMTP hiccup must
-    not turn into the same nudge every five minutes. A reminder is a courtesy,
+    not turn into the same nudge on every run. A reminder is a courtesy,
     not part of the register --- losing one is a worse day for somebody, not a
     hole in the record.
 

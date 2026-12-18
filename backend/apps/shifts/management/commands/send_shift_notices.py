@@ -1,10 +1,10 @@
 """Avisa de los cambios de turno que llevan un rato quietos.
 
-Corre cada pocos minutos desde cron o celery-beat, igual que los recordatorios
+Corre cada minuto desde cron o celery-beat, igual que los recordatorios
 de fichar. Idempotente: lo que se avisa sale de la cola, así que ejecutarlo dos
 veces no avisa dos veces.
 
-    */5 * * * *  python manage.py send_shift_notices
+    * * * * *  python manage.py send_shift_notices
 
 Ver `apps.shifts.notices.publicar` para por qué hay espera.
 """
@@ -39,6 +39,6 @@ class Command(BaseCommand):
                 total += len(publicar(company))
 
         # Por el log y solo si hay algo que contar, como los recordatorios: una
-        # línea cada cinco minutos diciendo «0» no la lee nadie.
+        # línea cada minuto diciendo «0» no la lee nadie.
         if total:
             log.info("%s shift change notices sent", total)
