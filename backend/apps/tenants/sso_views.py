@@ -390,8 +390,14 @@ def _end_sessions_of(provider: SsoProvider, subject: str):
     person = User.objects.filter(tenant=provider.tenant, oidc_sub=subject).first()
     if person is None:
         return None, 0
-    ended = 0
-    for outstanding in OutstandingToken.objects.filter(user=person):
-        _row, created = BlacklistedToken.objects.get_or_create(token=outstanding)
-        ended += 1 if created else 0
-    return person, ended
+    # Two queries whatever the number of tokens: the ones still open, then all of them
+    # into the blacklist at once. Tokens already blacklisted do not count as ended now.
+    still_open = list(
+        OutstandingToken.objects.filter(user=person, blacklistedtoken__isnull=True).values_list(
+            "id", flat=True
+        )
+    )
+    BlacklistedToken.objects.bulk_create(
+        [BlacklistedToken(token_id=token_id) for token_id in still_open], ignore_conflicts=True
+    )
+    return person, len(still_open)

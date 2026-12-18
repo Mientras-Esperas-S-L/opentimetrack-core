@@ -427,6 +427,40 @@ def test_el_proveedor_puede_cerrar_la_sesion_de_alguien(provider, idp, keypair, 
 
 
 @pytest.mark.django_db
+def test_cerrar_las_sesiones_cuesta_lo_mismo_con_uno_o_con_muchos_tokens(provider, company):
+    """Antes era una consulta por token: con muchas sesiones abiertas, muchos viajes."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
+
+    from apps.tenants.sso_views import _end_sessions_of
+    from apps.users.serializers import issue_tokens
+
+    with tenant_context(company.id):
+        marta = User.objects.create_user(
+            email="marta@contrata.example",
+            password=PASSWORD,
+            tenant=company,
+            oidc_sub="sub-de-marta",
+        )
+        issue_tokens(marta)
+        with CaptureQueriesContext(connection) as con_uno:
+            _persona, cerradas = _end_sessions_of(provider, "sub-de-marta")
+        assert cerradas == 1
+
+        for _ in range(5):
+            issue_tokens(marta)
+        with CaptureQueriesContext(connection) as con_cinco:
+            _persona, cerradas = _end_sessions_of(provider, "sub-de-marta")
+        assert cerradas == 5, "los ya cerrados no cuentan otra vez"
+        assert len(con_cinco) == len(con_uno)
+
+        _persona, cerradas = _end_sessions_of(provider, "sub-de-marta")
+        assert cerradas == 0
+        assert BlacklistedToken.objects.filter(token__user=marta).count() == 6
+
+
+@pytest.mark.django_db
 def test_un_cierre_de_un_emisor_desconocido_no_cierra_nada(provider, idp, keypair):
     answer = APIClient().post(
         "/api/auth/sso/logout/",
