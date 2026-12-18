@@ -24,7 +24,7 @@ from apps.common.exceptions import BusinessRuleError, IncompleteRequest
 from apps.common.permissions import HasApplicationScope
 from apps.punches import idempotency
 from apps.punches.models import PunchSource, PunchTrigger
-from apps.punches.serializers import PunchSerializer, validate_evidence
+from apps.punches.serializers import PunchLocationSerializer, PunchSerializer, validate_evidence
 from apps.punches.services import build_day_status, register_punch
 from apps.tenants.applications import ApplicationScope
 
@@ -65,6 +65,29 @@ class DelegatedPunchSerializer(serializers.Serializer):
             "Accepted inside the company's grace period; the arrival time is kept beside it."
         ),
     )
+
+
+def _with_location_if_kept(company, evidence: dict) -> dict:
+    """La evidencia, con `location` solo si la empresa guarda dónde se ficha.
+
+    La misma regla que la puerta normal (`views._with_location_if_kept`).
+    `location` es lo que el responsable ve con enlace al mapa, y por aquí entraba
+    tal cual aunque la empresa tuviera el interruptor apagado. Apagado, se tira y
+    el resto de la evidencia se guarda. Encendido, pasa por el mismo validador
+    que en la web: coordenadas posibles y seis decimales; si no vale, 400.
+
+    Las coordenadas sueltas de un sensor (`lat` y `lon` en la raíz, como las de
+    una valla virtual) no se tocan: son la prueba de lo que detectó y no salen
+    con enlace al mapa.
+    """
+    evidence = dict(evidence)
+    location = evidence.pop("location", None)
+    if company.punch_location and location is not None:
+        form = PunchLocationSerializer(data=location)
+        if not form.is_valid():
+            raise serializers.ValidationError({"evidence": {"location": form.errors}})
+        evidence["location"] = dict(form.validated_data)
+    return evidence
 
 
 def resolve_employee(reference: str, company):
@@ -150,6 +173,7 @@ class DelegatedPunchView(APIView):
 
         application = request.user.application
         company = application.tenant
+        evidence = _with_location_if_kept(company, serializer.validated_data.get("evidence") or {})
 
         # Required, not offered. See `DelegatedPunchReceipt` for what goes wrong
         # without it. A connector that cannot be bothered to name its operation
@@ -201,7 +225,7 @@ class DelegatedPunchView(APIView):
             device_id=serializer.validated_data.get("device_id", ""),
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
             trigger=serializer.validated_data.get("trigger") or "MANUAL",
-            evidence=serializer.validated_data.get("evidence") or {},
+            evidence=evidence,
             declared_at=serializer.validated_data.get("declared_at"),
         )
 
