@@ -483,7 +483,7 @@ CORS_EXPOSE_HEADERS = [
 # esto es una empresa con veinte personas en un servidor, y ahí cron ya está
 # instalado, no se cae, no hay que vigilarlo y una línea en la crontab es toda
 # la configuración. Pedirle un broker y dos procesos más para ejecutar un
-# comando cada cinco minutos es cobrarle infraestructura que no necesita.
+# comando cada minuto es cobrarle infraestructura que no necesita.
 #
 # Quien ya tiene varias máquinas, quiere ver los trabajos y reintentarlos, o no
 # quiere depender de la crontab de un servidor concreto, pone `celery` y levanta
@@ -495,7 +495,13 @@ if SCHEDULER not in ("cron", "celery"):
 
 # Cada cuánto se miran los recordatorios pendientes. Vale para las dos vías: es
 # el intervalo que se documenta para la crontab y el que programa celery-beat.
-REMINDER_EVERY_MINUTES = env.int("REMINDER_EVERY_MINUTES", default=5)
+#
+# Cada minuto, y no cada cinco como antes. El aviso de salida con horario
+# flexible sale al cumplir las horas del día, y esa hora cae en cualquier
+# minuto: con vueltas de cinco llegaba hasta cinco minutos tarde, y quien salía
+# a su hora fichaba antes de recibirlo. Mirar no cuesta: una vuelta sin nada que
+# enviar son unas pocas consultas.
+REMINDER_EVERY_MINUTES = env.int("REMINDER_EVERY_MINUTES", default=1)
 
 # Cuánto tiene que estar quieto el cuadrante de alguien antes de avisarle del
 # cambio. El cuadrante se corrige a trazos ---pintar, deshacer, volver a

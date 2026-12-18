@@ -7,7 +7,7 @@ plazo de conservación --- y hay dos maneras honradas de repetirlos:
 - **cron**, que ya está en cualquier servidor y no añade nada que mantener. Un
   despliegue de una empresa con veinte personas no necesita más, y pedirle un
   broker y dos procesos extra es pedirle que administre infraestructura para
-  ejecutar un comando cada cinco minutos.
+  ejecutar un comando cada minuto.
 - **Celery con Redis**, que es lo que quiere quien ya tiene varios servidores,
   quiere ver los trabajos, reintentarlos y no depender de la crontab de una
   máquina concreta.

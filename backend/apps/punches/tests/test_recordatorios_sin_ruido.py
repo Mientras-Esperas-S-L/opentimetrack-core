@@ -1,9 +1,9 @@
 """El trabajo de los recordatorios no llena el log de nada.
 
-Corre cada cinco minutos. Escribía «0 reminders sent» en cada vuelta: 288 líneas
-al día, y como WARNING bajo Celery, que pasa la salida estándar de un trabajo a su
-log con ese nivel. Una línea que sale siempre no se lee, y entre ellas se pierde la
-que importa.
+Corre cada minuto. Escribía «0 reminders sent» en cada vuelta ---288 líneas al
+día cuando corría cada cinco minutos--- y como WARNING bajo Celery, que pasa la
+salida estándar de un trabajo a su log con ese nivel. Una línea que sale siempre
+no se lee, y entre ellas se pierde la que importa.
 """
 
 from __future__ import annotations

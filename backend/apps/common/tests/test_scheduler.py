@@ -113,3 +113,23 @@ def test_the_management_command_runs_with_no_companies_at_all():
     mail.outbox.clear()
     call_command("send_punch_reminders")
     assert mail.outbox == [], "avisó a alguien en una instalación sin empresas"
+
+
+def test_de_serie_los_recordatorios_se_miran_cada_minuto(settings):
+    """El aviso de salida con horario flexible cae en cualquier minuto. Mirando
+    cada cinco llegaba hasta cinco minutos tarde, y quien salía a su hora fichaba
+    antes de recibirlo. Sin tocar `REMINDER_EVERY_MINUTES`, beat mira cada
+    minuto los recordatorios y los avisos de cambio de turno."""
+    settings.SCHEDULER = "celery"
+    from config.celery import register_periodic_jobs
+
+    programados = {}
+
+    class Sender:
+        def add_periodic_task(self, schedule, *args, **kwargs):
+            programados[kwargs.get("name")] = schedule
+
+    register_periodic_jobs(Sender())
+    cada_minuto = set(range(60))
+    assert programados["recordatorios de fichaje"].minute == cada_minuto
+    assert programados["avisos de cambio de turno"].minute == cada_minuto

@@ -158,6 +158,19 @@ def test_con_horario_flexible_la_salida_se_recuerda_a_las_ocho_horas_de_entrar(c
         assert avisos(company, PunchReminder.Kind.CLOCK_OUT) == [worker]
 
 
+def test_con_horario_flexible_quien_sale_a_su_hora_recibe_el_aviso_antes_de_irse(company, worker):
+    """El caso que lo destapó. Entra a las 08:00:15; a las 16:00:00 le faltan
+    quince segundos para sus ocho horas, así que esa vuelta no avisa. Con vueltas
+    de cinco minutos la siguiente era a las 16:05 y a las 16:02 ya había fichado
+    la salida sin aviso. Cada minuto, el aviso sale a las 16:01."""
+    turno(company, worker, plantilla(company, flexible=True))
+    fichar(company, worker, PunchType.IN, (7, 0, 15))  # 08:00:15
+    with freeze_time("2026-12-01 15:00:00"):  # 16:00:00
+        assert avisos(company, PunchReminder.Kind.CLOCK_OUT) == []
+    with freeze_time("2026-12-01 15:01:00"):  # 16:01:00
+        assert avisos(company, PunchReminder.Kind.CLOCK_OUT) == [worker]
+
+
 def test_sin_horario_flexible_la_salida_espera_al_fin_del_turno(company, worker):
     turno(company, worker, plantilla(company, flexible=False))
     fichar(company, worker, PunchType.IN, (6, 0))  # 07:00
